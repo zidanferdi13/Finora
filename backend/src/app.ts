@@ -1,15 +1,73 @@
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
 import express, { type Express } from 'express';
+import helmet from 'helmet';
+import { createLogger } from './common/logger.js';
+import type { PrismaClient } from './common/prisma.js';
 import type { Env } from './config/env.js';
+import { createAuthMiddleware } from './middleware/auth.js';
+import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { originCheck } from './middleware/origin-check.js';
+import { createLoginLimiters, createRegisterLimiter } from './middleware/rate-limit.js';
+import { requestContext } from './middleware/request-context.js';
+import { AuthController } from './modules/auth/auth.controller.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { AuthService } from './modules/auth/auth.service.js';
+import { SessionService } from './modules/auth/session.service.js';
 
-export function createApp(env: Env): Express {
+export interface AppContext {
+  app: Express;
+  sessions: SessionService;
+}
+
+export function createAppContext(env: Env, prisma: PrismaClient): AppContext {
+  const logger = createLogger(env.NODE_ENV === 'test');
+  const sessions = new SessionService(prisma, env);
+  const authService = new AuthService(prisma, sessions, env);
+  const { requireAuth, requireCsrf } = createAuthMiddleware(sessions, env);
+
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', env.TRUST_PROXY_HOPS);
-  app.use(express.json({ limit: '100kb' }));
 
+  app.use(requestContext);
+  app.use(helmet());
+  app.use(cors({ origin: new URL(env.APP_ORIGIN).origin, credentials: true }));
+  app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
+  app.use(originCheck(env));
+
+  // Liveness: process is up. Readiness: database reachable. Neither exposes config or internals.
   app.get('/api/v1/health', (_req, res) => {
     res.json({ success: true, data: { status: 'ok' }, meta: null });
   });
+  app.get('/api/v1/health/ready', async (_req, res) => {
+    try {
+      await prisma.$queryRaw`SELECT 1`;
+      res.json({ success: true, data: { status: 'ready' }, meta: null });
+    } catch {
+      res.status(503).json({
+        success: false,
+        error: { code: 'INTERNAL_ERROR', message: 'Service not ready', details: [] },
+      });
+    }
+  });
 
-  return app;
+  const authController = new AuthController(authService, sessions, env);
+  app.use(
+    '/api/v1/auth',
+    createAuthRouter({
+      controller: authController,
+      requireAuth,
+      requireCsrf,
+      loginLimiters: createLoginLimiters(env),
+      registerLimiter: createRegisterLimiter(env),
+    }),
+  );
+
+  app.use(notFoundHandler);
+  app.use(createErrorHandler(logger));
+  return { app, sessions };
 }
+
+export const createApp = (env: Env, prisma: PrismaClient): Express => createAppContext(env, prisma).app;
