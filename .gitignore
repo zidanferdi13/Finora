@@ -13,3 +13,4 @@ coverage/
 .DS_Store
 .vite/
 *.tsbuildinfo
+backend/src/generated/

@@ -1,0 +1,113 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum AccountType {
+  CASH
+  BANK
+  EWALLET
+  OTHER
+}
+
+enum CategoryType {
+  INCOME
+  EXPENSE
+}
+
+model User {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  email        String   @unique @db.VarChar(254)
+  passwordHash String
+  name         String   @db.VarChar(100)
+  role         Role     @default(USER)
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @db.Timestamptz(3)
+
+  sessions   Session[]
+  accounts   Account[]
+  categories Category[]
+  auditLogs  AuditLog[]
+}
+
+model Session {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  userId     String    @db.Uuid
+  tokenHash  String    @unique
+  expiresAt  DateTime  @db.Timestamptz(3)
+  revokedAt  DateTime? @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt DateTime? @db.Timestamptz(3)
+  userAgent  String?   @db.VarChar(255)
+  ipAddress  String?   @db.Inet
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+}
+
+model Account {
+  id             String      @id @default(uuid(7)) @db.Uuid
+  userId         String      @db.Uuid
+  name           String      @db.VarChar(100)
+  type           AccountType
+  institution    String?     @db.VarChar(100)
+  accountNumber  String?     @db.VarChar(50)
+  currency       String      @default("IDR") @db.Char(3)
+  openingBalance Decimal     @default(0) @db.Decimal(20, 2)
+  color          String?     @db.VarChar(7)
+  icon           String?     @db.VarChar(50)
+  isActive       Boolean     @default(true)
+  createdAt      DateTime    @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime    @updatedAt @db.Timestamptz(3)
+  deletedAt      DateTime?   @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  // Target for future composite ownership FKs (e.g. Transaction(accountId, userId)).
+  @@unique([id, userId])
+  @@index([userId, isActive])
+}
+
+model Category {
+  id        String       @id @default(uuid(7)) @db.Uuid
+  userId    String?      @db.Uuid // NULL = system category
+  name      String       @db.VarChar(100)
+  type      CategoryType
+  icon      String?      @db.VarChar(50)
+  color     String?      @db.VarChar(7)
+  isSystem  Boolean      @default(false)
+  isActive  Boolean      @default(true)
+  createdAt DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt DateTime     @updatedAt @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([id, userId])
+  @@index([userId, type, isActive])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  userId     String?  @db.Uuid
+  action     String   @db.VarChar(100)
+  entityType String   @db.VarChar(100)
+  entityId   String?  @db.Uuid
+  metadata   Json?
+  ipAddress  String?  @db.Inet
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+}
