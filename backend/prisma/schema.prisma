@@ -19,6 +19,11 @@ enum AccountType {
   OTHER
 }
 
+enum TransactionType {
+  INCOME
+  EXPENSE
+}
+
 enum CategoryType {
   INCOME
   EXPENSE
@@ -36,8 +41,9 @@ model User {
 
   sessions   Session[]
   accounts   Account[]
-  categories Category[]
-  auditLogs  AuditLog[]
+  categories   Category[]
+  transactions Transaction[]
+  auditLogs    AuditLog[]
 }
 
 model Session {
@@ -75,6 +81,8 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   // Target for future composite ownership FKs (e.g. Transaction(accountId, userId)).
+  transactions Transaction[]
+
   @@unique([id, userId])
   @@index([userId, isActive])
 }
@@ -91,7 +99,8 @@ model Category {
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @db.Timestamptz(3)
 
-  user User? @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  transactions Transaction[]
 
   @@unique([id, userId])
   @@index([userId, type, isActive])
@@ -110,4 +119,28 @@ model AuditLog {
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([userId, createdAt])
+}
+
+model Transaction {
+  id              String          @id @default(uuid(7)) @db.Uuid
+  userId          String          @db.Uuid
+  accountId       String          @db.Uuid
+  categoryId      String          @db.Uuid
+  type            TransactionType
+  amount          Decimal         @db.Decimal(20, 2)
+  transactionDate DateTime        @db.Timestamptz(3)
+  description     String?         @db.VarChar(255)
+  notes           String?         @db.VarChar(1000)
+  createdAt       DateTime        @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?       @db.Timestamptz(3)
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // Composite FK: the account must belong to the same user as the transaction (enforced by the DB).
+  account  Account  @relation(fields: [accountId, userId], references: [id, userId], onDelete: Restrict)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@index([userId, transactionDate])
+  @@index([userId, accountId, transactionDate])
+  @@index([userId, categoryId, transactionDate])
 }

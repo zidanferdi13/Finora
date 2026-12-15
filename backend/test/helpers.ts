@@ -27,6 +27,7 @@ export const makeEnv = (overrides: Record<string, string> = {}): Env =>
 export async function resetDb(prisma: PrismaClient): Promise<void> {
   await prisma.auditLog.deleteMany();
   await prisma.session.deleteMany();
+  await prisma.transaction.deleteMany();
   await prisma.account.deleteMany();
   await prisma.category.deleteMany({ where: { isSystem: false } });
   await prisma.user.deleteMany();

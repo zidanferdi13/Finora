@@ -16,6 +16,9 @@ import { AccountsService } from './modules/accounts/accounts.service.js';
 import { CategoriesController } from './modules/categories/categories.controller.js';
 import { createCategoriesRouter } from './modules/categories/categories.routes.js';
 import { CategoriesService } from './modules/categories/categories.service.js';
+import { TransactionsController } from './modules/transactions/transactions.controller.js';
+import { createTransactionsRouter } from './modules/transactions/transactions.routes.js';
+import { TransactionsService } from './modules/transactions/transactions.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -84,6 +87,15 @@ export function createAppContext(env: Env, prisma: PrismaClient): AppContext {
     '/api/v1/categories',
     createCategoriesRouter({
       controller: new CategoriesController(new CategoriesService(prisma)),
+      requireAuth,
+      requireCsrf,
+    }),
+  );
+
+  app.use(
+    '/api/v1/transactions',
+    createTransactionsRouter({
+      controller: new TransactionsController(new TransactionsService(prisma)),
       requireAuth,
       requireCsrf,
     }),

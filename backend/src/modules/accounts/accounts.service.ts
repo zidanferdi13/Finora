@@ -12,6 +12,8 @@ export interface AccountDto {
   accountNumber: string | null;
   currency: string;
   openingBalance: string;
+  /** Opening balance + income - expense (active transactions only), as a decimal string. */
+  currentBalance: string;
   color: string | null;
   icon: string | null;
   isActive: boolean;
@@ -25,7 +27,11 @@ const select = {
 } as const;
 
 type Row = Prisma.AccountGetPayload<{ select: typeof select }>;
-const toDto = (r: Row): AccountDto => ({ ...r, openingBalance: r.openingBalance.toFixed(2) });
+const toDto = (r: Row, net: Prisma.Decimal = new Prisma.Decimal(0)): AccountDto => ({
+  ...r,
+  openingBalance: r.openingBalance.toFixed(2),
+  currentBalance: r.openingBalance.plus(net).toFixed(2),
+});
 
 const NAME_TAKEN = 'You already have an account with this name';
 const isUniqueViolation = (e: unknown): boolean =>
@@ -52,13 +58,31 @@ export class AccountsService {
       }),
       this.prisma.account.count({ where }),
     ]);
-    return { items: rows.map(toDto), total };
+    const net = await this.netByAccount(userId, rows.map((r) => r.id));
+    return { items: rows.map((r) => toDto(r, net.get(r.id))), total };
   }
 
   async get(userId: string, id: string): Promise<AccountDto> {
     const row = await this.prisma.account.findFirst({ where: { id, userId, deletedAt: null }, select });
     if (!row) throw notFound('Account not found');
-    return toDto(row);
+    return toDto(row, (await this.netByAccount(userId, [id])).get(id));
+  }
+
+  /** Income minus expense per account, aggregated in the database and summed with exact decimals. */
+  private async netByAccount(userId: string, ids: string[]): Promise<Map<string, Prisma.Decimal>> {
+    const net = new Map<string, Prisma.Decimal>();
+    if (ids.length === 0) return net;
+    const groups = await this.prisma.transaction.groupBy({
+      by: ['accountId', 'type'],
+      where: { userId, accountId: { in: ids }, deletedAt: null },
+      _sum: { amount: true },
+    });
+    for (const g of groups) {
+      const amount = g._sum.amount ?? new Prisma.Decimal(0);
+      const signed = g.type === 'INCOME' ? amount : amount.negated();
+      net.set(g.accountId, (net.get(g.accountId) ?? new Prisma.Decimal(0)).plus(signed));
+    }
+    return net;
   }
 
   async create(userId: string, input: CreateAccountInput, meta: RequestMeta): Promise<AccountDto> {

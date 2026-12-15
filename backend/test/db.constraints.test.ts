@@ -13,6 +13,7 @@ afterAll(async () => {
   await prisma.$disconnect();
 });
 beforeEach(async () => {
+  await prisma.transaction.deleteMany();
   await prisma.account.deleteMany();
   await prisma.category.deleteMany();
   await prisma.user.deleteMany();
