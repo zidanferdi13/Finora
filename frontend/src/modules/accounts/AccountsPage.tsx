@@ -75,7 +75,7 @@ export function AccountsPage() {
             <TableHead>
               <TableRow>
                 <TableCell>Nama</TableCell><TableCell>Jenis</TableCell>
-                <TableCell align="right">Saldo awal</TableCell><TableCell>Status</TableCell><TableCell />
+                <TableCell align="right">Saldo</TableCell><TableCell>Status</TableCell><TableCell />
               </TableRow>
             </TableHead>
             <TableBody>
@@ -86,7 +86,7 @@ export function AccountsPage() {
                     {a.institution && <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{a.institution}</Typography>}
                   </TableCell>
                   <TableCell>{TYPE_LABEL[a.type]}</TableCell>
-                  <TableCell align="right">{formatMoney(a.openingBalance, a.currency)}</TableCell>
+                  <TableCell align="right">{formatMoney(a.currentBalance, a.currency)}</TableCell>
                   <TableCell><Chip size="small" label={a.isActive ? 'Aktif' : 'Nonaktif'} color={a.isActive ? 'success' : 'default'} /></TableCell>
                   <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                     <IconButton size="small" aria-label={`Ubah ${a.name}`} onClick={() => setEditing(a)}>✎</IconButton>

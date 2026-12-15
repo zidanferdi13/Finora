@@ -10,6 +10,7 @@ export interface Account {
   accountNumber: string | null;
   currency: string;
   openingBalance: string; // decimal string; never converted to a float
+  currentBalance: string; // opening + income - expense, computed by the server
   color: string | null;
   icon: string | null;
   isActive: boolean;

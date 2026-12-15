@@ -9,7 +9,7 @@ const fail = (status: number, code: string, message: string) =>
   new Response(JSON.stringify({ success: false, error: { code, message, details: [] } }), { status });
 
 const user = { id: 'u1', email: 'a@example.com', name: 'Ana', role: 'USER' };
-const account = { id: 'a1', name: 'Bank Utama', type: 'BANK', institution: 'BCA', accountNumber: null, currency: 'IDR', openingBalance: '5000000.00', color: null, icon: null, isActive: true };
+const account = { id: 'a1', name: 'Bank Utama', type: 'BANK', institution: 'BCA', accountNumber: null, currency: 'IDR', openingBalance: '5000000.00', currentBalance: '4875000.00', color: null, icon: null, isActive: true };
 const pageMeta = { page: 1, limit: 20, total: 1, totalPages: 1 };
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -46,7 +46,7 @@ describe('App', () => {
     await userEvent.click(screen.getByRole('button', { name: /^masuk$/i }));
 
     expect(await screen.findByText('Bank Utama')).toBeInTheDocument();
-    expect(screen.getByText('IDR 5.000.000')).toBeInTheDocument();
+    expect(screen.getByText('IDR 4.875.000')).toBeInTheDocument();
 
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 })).mockResolvedValueOnce(ok([], { ...pageMeta, total: 0, totalPages: 0 }));
     await userEvent.click(screen.getByRole('button', { name: /hapus bank utama/i }));

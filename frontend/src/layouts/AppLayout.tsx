@@ -1,5 +1,5 @@
 import { AppBar, Box, Button, Container, Toolbar, Typography } from '@mui/material';
-import { Outlet } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../modules/auth/AuthContext';
 
 export function AppLayout() {
@@ -8,7 +8,12 @@ export function AppLayout() {
     <Box sx={{ minHeight: '100dvh' }}>
       <AppBar position="static" color="default" elevation={1}>
         <Toolbar>
-          <Typography variant="h6" sx={{ flexGrow: 1 }}>Finora</Typography>
+          <Typography variant="h6" sx={{ mr: 3 }}>Finora</Typography>
+          <Box component="nav" aria-label="Navigasi utama" sx={{ flexGrow: 1, display: 'flex', gap: 1 }}>
+            <Button component={NavLink} to="/transactions">Transaksi</Button>
+            <Button component={NavLink} to="/accounts">Akun</Button>
+            <Button component={NavLink} to="/categories">Kategori</Button>
+          </Box>
           <Typography variant="body2" sx={{ mr: 2 }}>{user?.name}</Typography>
           <Button onClick={() => void logout()}>Keluar</Button>
         </Toolbar>
