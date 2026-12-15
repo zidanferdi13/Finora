@@ -10,6 +10,9 @@ import { createErrorHandler, notFoundHandler } from './middleware/error-handler.
 import { originCheck } from './middleware/origin-check.js';
 import { createLoginLimiters, createRegisterLimiter } from './middleware/rate-limit.js';
 import { requestContext } from './middleware/request-context.js';
+import { AccountsController } from './modules/accounts/accounts.controller.js';
+import { createAccountsRouter } from './modules/accounts/accounts.routes.js';
+import { AccountsService } from './modules/accounts/accounts.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -62,6 +65,15 @@ export function createAppContext(env: Env, prisma: PrismaClient): AppContext {
       requireCsrf,
       loginLimiters: createLoginLimiters(env),
       registerLimiter: createRegisterLimiter(env),
+    }),
+  );
+
+  app.use(
+    '/api/v1/accounts',
+    createAccountsRouter({
+      controller: new AccountsController(new AccountsService(prisma)),
+      requireAuth,
+      requireCsrf,
     }),
   );
 
