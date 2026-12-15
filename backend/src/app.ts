@@ -13,6 +13,9 @@ import { requestContext } from './middleware/request-context.js';
 import { AccountsController } from './modules/accounts/accounts.controller.js';
 import { createAccountsRouter } from './modules/accounts/accounts.routes.js';
 import { AccountsService } from './modules/accounts/accounts.service.js';
+import { CategoriesController } from './modules/categories/categories.controller.js';
+import { createCategoriesRouter } from './modules/categories/categories.routes.js';
+import { CategoriesService } from './modules/categories/categories.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -72,6 +75,15 @@ export function createAppContext(env: Env, prisma: PrismaClient): AppContext {
     '/api/v1/accounts',
     createAccountsRouter({
       controller: new AccountsController(new AccountsService(prisma)),
+      requireAuth,
+      requireCsrf,
+    }),
+  );
+
+  app.use(
+    '/api/v1/categories',
+    createCategoriesRouter({
+      controller: new CategoriesController(new CategoriesService(prisma)),
       requireAuth,
       requireCsrf,
     }),
