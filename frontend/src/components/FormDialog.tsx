@@ -1,6 +1,7 @@
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack } from '@mui/material';
+import { Alert, Box, Button, Stack } from '@mui/material';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../services/api';
+import { BottomSheet } from './BottomSheet';
 
 interface Props {
   title: string;
@@ -10,7 +11,7 @@ interface Props {
   children: ReactNode;
 }
 
-/** Shared modal form: handles busy state and surfaces API errors; the caller owns the fields. */
+/** Shared bottom-sheet form: handles busy state and surfaces API errors; the caller owns the fields. */
 export function FormDialog({ title, valid, onClose, onSubmit, children }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -27,19 +28,18 @@ export function FormDialog({ title, valid, onClose, onSubmit, children }: Props)
     }
   };
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm" component="form" onSubmit={submit}>
-      <DialogTitle>{title}</DialogTitle>
-      <DialogContent>
+    <BottomSheet open title={title} onClose={onClose}>
+      <Box component="form" onSubmit={submit}>
         <Stack spacing={2} sx={{ pt: 1 }}>
           {error && <Alert severity="error">{error}</Alert>}
           {children}
         </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={busy}>Batal</Button>
-        <Button type="submit" variant="contained" disabled={busy || !valid}>Simpan</Button>
-      </DialogActions>
-    </Dialog>
+        <Stack direction="row" spacing={1} sx={{ position: 'sticky', bottom: 0, bgcolor: 'background.paper', pt: 2, pb: 1, justifyContent: 'flex-end' }}>
+          <Button onClick={onClose} disabled={busy}>Batal</Button>
+          <Button type="submit" variant="contained" disabled={busy || !valid}>Simpan</Button>
+        </Stack>
+      </Box>
+    </BottomSheet>
   );
 }
 
