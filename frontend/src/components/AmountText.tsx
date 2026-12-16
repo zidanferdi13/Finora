@@ -7,7 +7,7 @@ const COLOR: Record<Kind, string> = { INCOME: 'success.main', EXPENSE: 'error.ma
 /** Money with an explicit sign (never colour alone), tabular digits, one text node. */
 export function AmountText({ value, currency, kind = 'NEUTRAL' }: { value: string; currency: string; kind?: Kind }) {
   const formatted = formatMoney(value, currency);
-  const negative = formatted.startsWith('-');
+  const negative = formatted.startsWith('−');
   const body = negative ? formatted.slice(1) : formatted;
   const sign = kind === 'INCOME' ? '+' : kind === 'EXPENSE' || negative ? '−' : '';
   return (

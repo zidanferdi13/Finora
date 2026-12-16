@@ -130,4 +130,16 @@ describe('TransactionsPage mobile', () => {
     expect(screen.getByRole('button', { name: 'Ubah transaksi Belanja' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Hapus transaksi Belanja' })).toBeInTheDocument();
   });
+
+  it('shows how many filters are active on the Filter button', async () => {
+    render(<App />);
+    await screen.findByText('Belanja');
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filter' });
+    await userEvent.click(within(sheet).getByLabelText('Jenis'));
+    await userEvent.click(screen.getByRole('option', { name: 'Pemasukan' }));
+    await userEvent.keyboard('{Escape}');
+    await userEvent.keyboard('{Escape}');
+    expect(await screen.findByRole('button', { name: 'Filter, 1 aktif' })).toBeInTheDocument();
+  });
 });

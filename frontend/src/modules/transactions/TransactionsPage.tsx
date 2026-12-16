@@ -1,4 +1,4 @@
-import { Alert, Box, Button, CircularProgress, IconButton, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Badge, Box, Button, CircularProgress, IconButton, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AmountText } from '../../components/AmountText';
@@ -94,6 +94,7 @@ export function TransactionsPage() {
   const accountName = (id: string) => accounts.find((a) => a.id === id)?.name ?? '—';
   const categoryName = (id: string) => categories.find((c) => c.id === id)?.name ?? '—';
   const currencyOf = (id: string) => accounts.find((a) => a.id === id)?.currency ?? 'IDR';
+  const activeFilters = [filters.type, filters.accountId, filters.categoryId, filters.from, filters.to].filter(Boolean).length;
   const visibleCategories = filters.type ? categories.filter((c) => c.type === filters.type) : categories;
 
   return (
@@ -103,7 +104,9 @@ export function TransactionsPage() {
 
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
         <TextField size="small" label="Cari" value={filters.q} onChange={setFilter('q')} />
-        <IconButton aria-label="Filter" onClick={() => setFilterOpen(true)}><FilterIcon /></IconButton>
+        <IconButton aria-label={activeFilters ? `Filter, ${activeFilters} aktif` : 'Filter'} onClick={() => setFilterOpen(true)}>
+          <Badge badgeContent={activeFilters} color="primary"><FilterIcon /></Badge>
+        </IconButton>
       </Stack>
 
       {error && <Alert severity="error">{error}</Alert>}

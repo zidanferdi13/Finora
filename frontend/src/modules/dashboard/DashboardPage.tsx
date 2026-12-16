@@ -1,11 +1,13 @@
 import { Alert, Box, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState, type ReactNode } from 'react';
+import { ProgressBar } from '../../components/ProgressBar';
 import { ApiError } from '../../services/api';
 import { listAccounts, type Account } from '../accounts/accounts.api';
 import { AmountText } from '../../components/AmountText';
 import { EmptyState } from '../../components/EmptyState';
 import { ListCard } from '../../components/ListCard';
 import { PageHeader } from '../../components/PageHeader';
+import { STATUS_COLOR, STATUS_LABEL, getProgress, listBudgets, type Budget, type Progress } from '../budgets/budgets.api';
 import { formatMoney } from '../accounts/money';
 import {
   PERIOD_LABEL, getBreakdown, getCashflow, getRecent, getSummary,
@@ -33,6 +35,7 @@ export function DashboardPage() {
   const [cashflow, setCashflow] = useState<Cashflow | null>(null);
   const [recent, setRecent] = useState<RecentItem[] | null>(null);
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [alerts, setAlerts] = useState<{ budget: Budget; total: Progress['total'] }[]>([]);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -44,6 +47,11 @@ export function DashboardPage() {
   useEffect(() => {
     getCashflow().then(setCashflow).catch(() => setCashflow({ currency: 'IDR', items: [] }));
     getRecent().then(setRecent).catch(() => setRecent([]));
+    // Budgets at WARNING/OVER surface on the home screen; a load failure just hides the section.
+    listBudgets(1)
+      .then((p) => Promise.all(p.items.map(async (budget) => ({ budget, total: (await getProgress(budget.id)).total }))))
+      .then((all) => setAlerts(all.filter((a) => a.total.status !== 'OK')))
+      .catch(() => undefined);
     listAccounts(1, 100).then((p) => setAccounts(p.items)).catch(() => undefined);
   }, []);
 
@@ -74,6 +82,24 @@ export function DashboardPage() {
           </Stack>
           <Tile label="Arus kas bersih"><AmountText value={summary.netCashflow} currency={cur} /></Tile>
         </>
+      )}
+
+      {alerts.length > 0 && (
+        <Paper sx={{ p: 2 }}>
+          <Typography variant="subtitle1" component="h2" gutterBottom>Anggaran hampir habis</Typography>
+          <Stack spacing={1.5}>
+            {alerts.map(({ budget, total }) => (
+              <Box key={budget.id}>
+                <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1 }}>
+                  <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>{budget.name}</Typography>
+                  <Typography variant="body2" sx={{ color: STATUS_COLOR[total.status], flexShrink: 0 }}>{STATUS_LABEL[total.status]}</Typography>
+                </Stack>
+                <ProgressBar percent={total.percent} color={STATUS_COLOR[total.status]} label={`${budget.name} ${total.percent}%`} />
+                <Typography variant="caption" color="text.secondary">{formatMoney(total.actual, budget.currency)} / {formatMoney(total.limit, budget.currency)} ({total.percent}%)</Typography>
+              </Box>
+            ))}
+          </Stack>
+        </Paper>
       )}
 
       <Paper sx={{ p: 2 }}>

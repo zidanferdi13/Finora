@@ -5,7 +5,7 @@ export function formatMoney(value: string, currency: string): string {
   const [, sign, int = '0', frac = ''] = m;
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
   const decimals = frac.replace(/0+$/, '');
-  return `${sign}${currency} ${grouped}${decimals ? `,${decimals}` : ''}`;
+  return `${sign ? '−' : ''}${currency} ${grouped}${decimals ? `,${decimals}` : ''}`;
 }
 
 export const isMoney = (v: string): boolean => /^-?\d{1,18}(\.\d{1,2})?$/.test(v.trim());
