@@ -1,5 +1,6 @@
 import { Alert, Button, Chip, Stack, Tab, Tabs, TextField } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
+import { ColorPicker } from '../../components/ColorPicker';
 import { EmptyState } from '../../components/EmptyState';
 import { FormDialog } from '../../components/FormDialog';
 import { ListCard } from '../../components/ListCard';
@@ -14,7 +15,6 @@ function CategoryDialog({ category, type, onClose, onSaved }: {
 }) {
   const [name, setName] = useState(category?.name ?? '');
   const [color, setColor] = useState(category?.color ?? '');
-  const colorInvalid = color !== '' && !/^#[0-9A-Fa-f]{6}$/.test(color);
 
   const submit = async () => {
     if (category) await updateCategory(category.id, { name: name.trim(), color: color || null });
@@ -25,10 +25,10 @@ function CategoryDialog({ category, type, onClose, onSaved }: {
   return (
     <FormDialog
       title={category ? 'Ubah kategori' : `Kategori ${CATEGORY_TYPE_LABEL[type].toLowerCase()} baru`}
-      valid={Boolean(name.trim()) && !colorInvalid} onClose={onClose} onSubmit={submit}
+      valid={Boolean(name.trim())} onClose={onClose} onSubmit={submit}
     >
       <TextField label="Nama" required value={name} onChange={(e) => setName(e.target.value)} slotProps={{ htmlInput: { maxLength: 100 } }} />
-      <TextField label="Warna (#RRGGBB)" value={color} onChange={(e) => setColor(e.target.value)} error={colorInvalid} helperText={colorInvalid ? 'Format #RRGGBB' : undefined} />
+      <ColorPicker value={color} onChange={setColor} />
     </FormDialog>
   );
 }
