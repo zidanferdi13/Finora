@@ -28,13 +28,14 @@ export function LoginPage() {
 
   return (
     <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2 }}>
-      <Paper component="form" onSubmit={submit} sx={{ p: 4, width: '100%', maxWidth: 400 }}>
-        <Stack spacing={2}>
-          <Typography variant="h5" component="h1">Masuk ke Finora</Typography>
+      <Paper component="form" onSubmit={submit} sx={{ p: 3, width: '100%', maxWidth: 400, borderRadius: 4 }}>
+        <Stack spacing={2.5}>
+          <Typography variant="h4" component="p" sx={{ fontWeight: 800, color: 'primary.main', textAlign: 'center' }}>Finora</Typography>
+          <Typography variant="h6" component="h1" sx={{ textAlign: 'center' }}>Masuk ke Finora</Typography>
           {error && <Alert severity="error">{error}</Alert>}
           <TextField label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <TextField label="Kata sandi" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          <Button type="submit" variant="contained" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</Button>
+          <Button type="submit" variant="contained" size="large" disabled={busy}>{busy ? 'Memproses…' : 'Masuk'}</Button>
         </Stack>
       </Paper>
     </Box>

@@ -79,4 +79,10 @@ describe('App', () => {
     render(<App />);
     expect(await screen.findByText(longName)).toHaveStyle({ overflowWrap: 'anywhere' });
   });
+
+  it('login screen shows the Finora brand above the form', async () => {
+    fetchMock.mockResolvedValueOnce(fail(401, 'UNAUTHENTICATED', 'x'));
+    render(<App />);
+    expect(await screen.findByText('Finora')).toBeInTheDocument();
+  });
 });
