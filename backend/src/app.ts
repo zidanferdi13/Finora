@@ -19,6 +19,12 @@ import { CategoriesService } from './modules/categories/categories.service.js';
 import { TransactionsController } from './modules/transactions/transactions.controller.js';
 import { createTransactionsRouter } from './modules/transactions/transactions.routes.js';
 import { TransactionsService } from './modules/transactions/transactions.service.js';
+import { DashboardController } from './modules/dashboard/dashboard.controller.js';
+import { createDashboardRouter } from './modules/dashboard/dashboard.routes.js';
+import { DashboardService } from './modules/dashboard/dashboard.service.js';
+import { TransfersController } from './modules/transfers/transfers.controller.js';
+import { createTransfersRouter } from './modules/transfers/transfers.routes.js';
+import { TransfersService } from './modules/transfers/transfers.service.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -99,6 +105,20 @@ export function createAppContext(env: Env, prisma: PrismaClient): AppContext {
       requireAuth,
       requireCsrf,
     }),
+  );
+
+  app.use(
+    '/api/v1/transfers',
+    createTransfersRouter({
+      controller: new TransfersController(new TransfersService(prisma)),
+      requireAuth,
+      requireCsrf,
+    }),
+  );
+
+  app.use(
+    '/api/v1/dashboard',
+    createDashboardRouter({ controller: new DashboardController(new DashboardService(prisma)), requireAuth }),
   );
 
   app.use(notFoundHandler);

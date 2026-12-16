@@ -12,7 +12,7 @@ export interface AccountDto {
   accountNumber: string | null;
   currency: string;
   openingBalance: string;
-  /** Opening balance + income - expense (active transactions only), as a decimal string. */
+  /** Opening balance + income - expense - outgoing + incoming transfers (active only), as a decimal string. */
   currentBalance: string;
   color: string | null;
   icon: string | null;
@@ -68,7 +68,7 @@ export class AccountsService {
     return toDto(row, (await this.netByAccount(userId, [id])).get(id));
   }
 
-  /** Income minus expense per account, aggregated in the database and summed with exact decimals. */
+  /** Income minus expense plus net transfers per account, aggregated in the database and summed with exact decimals. */
   private async netByAccount(userId: string, ids: string[]): Promise<Map<string, Prisma.Decimal>> {
     const net = new Map<string, Prisma.Decimal>();
     if (ids.length === 0) return net;
@@ -82,6 +82,17 @@ export class AccountsService {
       const signed = g.type === 'INCOME' ? amount : amount.negated();
       net.set(g.accountId, (net.get(g.accountId) ?? new Prisma.Decimal(0)).plus(signed));
     }
+    const add = (id: string, v: Prisma.Decimal) => net.set(id, (net.get(id) ?? new Prisma.Decimal(0)).plus(v));
+    const [out, inc] = await Promise.all([
+      this.prisma.transfer.groupBy({
+        by: ['sourceAccountId'], where: { userId, sourceAccountId: { in: ids }, deletedAt: null }, _sum: { amount: true },
+      }),
+      this.prisma.transfer.groupBy({
+        by: ['destinationAccountId'], where: { userId, destinationAccountId: { in: ids }, deletedAt: null }, _sum: { amount: true },
+      }),
+    ]);
+    for (const g of out) add(g.sourceAccountId, (g._sum.amount ?? new Prisma.Decimal(0)).negated());
+    for (const g of inc) add(g.destinationAccountId, g._sum.amount ?? new Prisma.Decimal(0));
     return net;
   }
 

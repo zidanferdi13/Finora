@@ -1,5 +1,11 @@
 # Finora — Change Log
 
+## Sprint 3 — 2026-12-16
+- Transfer CRUD (soft delete, DB checks: amount > 0, source != destination, composite ownership FKs).
+- Account balance now includes incoming/outgoing transfers; transfers are never income/expense.
+- Dashboard API: summary (period filter), expense breakdown, monthly cashflow, recent transactions. Month boundaries fixed to WIB (Asia/Jakarta); single currency per call (default IDR).
+- Frontend: Dashboard and Transfers pages; default route is now `/dashboard`.
+
 ## 1.0 — 2026-12-15
 - Established product baseline and MVP scope.
 - Confirmed React + MUI frontend.

@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
 import { AccountsPage } from '../modules/accounts/AccountsPage';
 import { CategoriesPage } from '../modules/categories/CategoriesPage';
+import { DashboardPage } from '../modules/dashboard/DashboardPage';
+import { TransfersPage } from '../modules/transfers/TransfersPage';
 import { TransactionsPage } from '../modules/transactions/TransactionsPage';
 import { AuthProvider, useAuth } from '../modules/auth/AuthContext';
 import { LoginPage } from '../modules/auth/LoginPage';
@@ -23,11 +25,13 @@ export function App() {
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route element={<RequireAuth />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
+              <Route path="/transfers" element={<TransfersPage />} />
               <Route path="/categories" element={<CategoriesPage />} />
             </Route>
-            <Route path="*" element={<Navigate to="/accounts" replace />} />
+            <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>
         </BrowserRouter>
       </AuthProvider>

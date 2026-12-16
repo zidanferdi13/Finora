@@ -43,6 +43,7 @@ model User {
   accounts   Account[]
   categories   Category[]
   transactions Transaction[]
+  transfers    Transfer[]
   auditLogs    AuditLog[]
 }
 
@@ -81,7 +82,9 @@ model Account {
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 
   // Target for future composite ownership FKs (e.g. Transaction(accountId, userId)).
-  transactions Transaction[]
+  transactions      Transaction[]
+  outgoingTransfers Transfer[]    @relation("TransferSource")
+  incomingTransfers Transfer[]    @relation("TransferDestination")
 
   @@unique([id, userId])
   @@index([userId, isActive])
@@ -143,4 +146,26 @@ model Transaction {
   @@index([userId, transactionDate])
   @@index([userId, accountId, transactionDate])
   @@index([userId, categoryId, transactionDate])
+}
+
+model Transfer {
+  id                   String    @id @default(uuid(7)) @db.Uuid
+  userId               String    @db.Uuid
+  sourceAccountId      String    @db.Uuid
+  destinationAccountId String    @db.Uuid
+  amount               Decimal   @db.Decimal(20, 2)
+  transferDate         DateTime  @db.Timestamptz(3)
+  description          String?   @db.VarChar(255)
+  createdAt            DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt            DateTime? @db.Timestamptz(3)
+
+  user               User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  // Composite FKs: both accounts must belong to the same user as the transfer (enforced by the DB).
+  sourceAccount      Account @relation("TransferSource", fields: [sourceAccountId, userId], references: [id, userId], onDelete: Restrict)
+  destinationAccount Account @relation("TransferDestination", fields: [destinationAccountId, userId], references: [id, userId], onDelete: Restrict)
+
+  @@index([userId, transferDate])
+  @@index([userId, sourceAccountId, transferDate])
+  @@index([userId, destinationAccountId, transferDate])
 }

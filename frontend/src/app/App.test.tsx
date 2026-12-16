@@ -60,6 +60,7 @@ describe('App', () => {
 
   it('blocks invalid balances client-side', async () => {
     fetchMock.mockResolvedValueOnce(ok({ user, csrfToken: 'c' })).mockResolvedValueOnce(ok([], { ...pageMeta, total: 0, totalPages: 0 }));
+    window.history.pushState({}, '', '/accounts');
     render(<App />);
     await userEvent.click(await screen.findByRole('button', { name: /tambah akun/i }));
     await userEvent.type(screen.getByLabelText(/^nama/i), 'Cash');
