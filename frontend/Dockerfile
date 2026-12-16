@@ -4,7 +4,7 @@ WORKDIR /app
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY backend/package.json backend/
 COPY frontend/package.json frontend/
-RUN npm ci -w frontend --include-workspace-root
+RUN npm ci
 COPY frontend frontend
 RUN npm run build -w frontend
 
