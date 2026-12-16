@@ -48,7 +48,7 @@ describe('DashboardPage', () => {
     window.history.pushState({}, '', '/dashboard');
     render(<App />);
     expect(await screen.findByText('IDR 1.200')).toBeInTheDocument();
-    expect(screen.getByText('IDR 100,25')).toBeInTheDocument();
+    expect(screen.getByText('+IDR 100,25')).toBeInTheDocument();
     expect(await screen.findByText('Bank → Dompet', { exact: false })).toBeInTheDocument();
   });
 });
