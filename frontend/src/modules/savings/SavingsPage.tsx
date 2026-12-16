@@ -1,6 +1,8 @@
 import { Alert, Box, Button, Chip, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
+import { EmptyState } from '../../components/EmptyState';
+import { PageHeader } from '../../components/PageHeader';
 import { ProgressBar } from '../../components/ProgressBar';
 import { ApiError } from '../../services/api';
 import { formatMoney } from '../accounts/money';
@@ -26,19 +28,16 @@ export function SavingsPage() {
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography variant="h5" component="h1">Tabungan</Typography>
-        <Button variant="contained" onClick={() => setCreating(true)}>Tambah target</Button>
-      </Stack>
+      <PageHeader title="Tabungan" action={<Button variant="contained" onClick={() => setCreating(true)}>Tambah target</Button>} />
       <Alert severity="info">Kontribusi hanya alokasi ke target; tidak mengubah saldo akun. Pindahkan dana nyata lewat Transfer.</Alert>
       {error && <Alert severity="error">{error}</Alert>}
       {!goals && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
-      {goals?.length === 0 && <Alert severity="info">Belum ada target tabungan.</Alert>}
+      {goals?.length === 0 && <EmptyState message="Belum ada target tabungan." />}
       {goals?.map((g) => (
         <Paper key={g.id} sx={{ p: 2 }}>
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
             <Box>
-              <Typography variant="h6" component="h2">{g.name} <Chip size="small" label={STATUS_LABEL[g.status]} /></Typography>
+              <Typography variant="h6" component="h2" sx={{ overflowWrap: 'anywhere' }}>{g.name} <Chip size="small" label={STATUS_LABEL[g.status]} /></Typography>
               {g.targetDate && <Typography variant="body2" color="text.secondary">Target {g.targetDate}</Typography>}
             </Box>
             <Stack direction="row" spacing={1}>

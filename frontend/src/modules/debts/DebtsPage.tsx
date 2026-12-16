@@ -1,6 +1,8 @@
 import { Alert, Box, Button, Chip, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
+import { EmptyState } from '../../components/EmptyState';
+import { PageHeader } from '../../components/PageHeader';
 import { ProgressBar } from '../../components/ProgressBar';
 import { ApiError } from '../../services/api';
 import { formatMoney } from '../accounts/money';
@@ -24,18 +26,15 @@ export function DebtsPage() {
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography variant="h5" component="h1">Utang</Typography>
-        <Button variant="contained" onClick={() => setCreating(true)}>Tambah utang</Button>
-      </Stack>
+      <PageHeader title="Utang" action={<Button variant="contained" onClick={() => setCreating(true)}>Tambah utang</Button>} />
       {error && <Alert severity="error">{error}</Alert>}
       {!debts && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
-      {debts?.length === 0 && <Alert severity="info">Belum ada utang tercatat.</Alert>}
+      {debts?.length === 0 && <EmptyState message="Belum ada utang tercatat." />}
       {debts?.map((d) => (
         <Paper key={d.id} sx={{ p: 2 }}>
           <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
             <Box>
-              <Typography variant="h6" component="h2">{d.name} <Chip size="small" label={STATUS_LABEL[d.status]} /></Typography>
+              <Typography variant="h6" component="h2" sx={{ overflowWrap: 'anywhere' }}>{d.name} <Chip size="small" label={STATUS_LABEL[d.status]} /></Typography>
               <Typography variant="body2" color="text.secondary">{TYPE_LABEL[d.type]}{d.dueDate ? ` · jatuh tempo ${d.dueDate}` : ''}</Typography>
             </Box>
             <Stack direction="row" spacing={1}>

@@ -1,8 +1,8 @@
-import {
-  Alert, Box, Button, Chip, CircularProgress, MenuItem, Paper, Stack, TextField, Typography,
-} from '@mui/material';
+import { Alert, Box, Button, Chip, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
+import { EmptyState } from '../../components/EmptyState';
+import { PageHeader } from '../../components/PageHeader';
 import { ProgressBar } from '../../components/ProgressBar';
 import { ApiError } from '../../services/api';
 import { formatMoney } from '../accounts/money';
@@ -42,13 +42,10 @@ export function BudgetsPage() {
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography variant="h5" component="h1">Anggaran</Typography>
-        <Button variant="contained" onClick={() => setCreating(true)}>Tambah anggaran</Button>
-      </Stack>
+      <PageHeader title="Anggaran" action={<Button variant="contained" onClick={() => setCreating(true)}>Tambah anggaran</Button>} />
       {error && <Alert severity="error">{error}</Alert>}
       {!budgets && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
-      {budgets?.length === 0 && <Alert severity="info">Belum ada anggaran.</Alert>}
+      {budgets?.length === 0 && <EmptyState message="Belum ada anggaran." />}
       {budgets?.map((b) => {
         const p = progress[b.id];
         const m = (v: string) => formatMoney(v, b.currency);
@@ -56,7 +53,7 @@ export function BudgetsPage() {
           <Paper key={b.id} sx={{ p: 2 }}>
             <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
               <Box>
-                <Typography variant="h6" component="h2">{b.name}</Typography>
+                <Typography variant="h6" component="h2" sx={{ overflowWrap: 'anywhere' }}>{b.name}</Typography>
                 <Typography variant="body2" color="text.secondary">{b.periodStart} – {b.periodEnd}</Typography>
               </Box>
               <Stack direction="row" spacing={1}>

@@ -53,4 +53,30 @@ describe('planning pages', () => {
     expect(call?.[1].headers['X-CSRF-Token']).toBe('csrf-1');
     expect(JSON.parse(call?.[1].body)).toMatchObject({ amount: '100.50', transactionId: 't1' });
   });
+
+  it('wraps a very long budget name instead of overflowing', async () => {
+    const longName = 'Anggaran '.concat('Z'.repeat(80));
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/auth/me') return ok({ user, csrfToken: 'csrf-1' });
+      if (url.startsWith('/api/v1/budgets/b1/progress')) return ok(progress);
+      if (url.startsWith('/api/v1/budgets')) return ok([{ ...budget, name: longName }], meta(1));
+      return ok([], meta(0));
+    });
+    window.history.pushState({}, '', '/budgets');
+    render(<App />);
+    expect(await screen.findByText(longName)).toHaveStyle({ overflowWrap: 'anywhere' });
+  });
+
+  it('savings goal with a long name wraps', async () => {
+    const longName = 'Target '.concat('Q'.repeat(80));
+    const goal = { id: 'g1', name: longName, targetAmount: '1000.00', targetDate: null, status: 'ACTIVE', savedAmount: '100.00', remainingAmount: '900.00', percent: '10.0' };
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === '/api/v1/auth/me') return ok({ user, csrfToken: 'csrf-1' });
+      if (url.startsWith('/api/v1/savings')) return ok([goal], meta(1));
+      return ok([], meta(0));
+    });
+    window.history.pushState({}, '', '/savings');
+    render(<App />);
+    expect(await screen.findByText(longName, { exact: false })).toHaveStyle({ overflowWrap: 'anywhere' });
+  });
 });

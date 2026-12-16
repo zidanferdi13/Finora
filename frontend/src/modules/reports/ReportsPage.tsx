@@ -1,10 +1,11 @@
-import {
-  Alert, Button, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
-} from '@mui/material';
+import { Alert, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
+import { AmountText } from '../../components/AmountText';
 import { todayLocal } from '../../components/FormDialog';
-import { ApiError, api } from '../../services/api';
 import { formatMoney } from '../accounts/money';
+import { ListCard } from '../../components/ListCard';
+import { PageHeader } from '../../components/PageHeader';
+import { ApiError, api } from '../../services/api';
 
 interface Report {
   currency: string; totalIncome: string; totalExpense: string; netCashflow: string;
@@ -29,14 +30,14 @@ export function ReportsPage() {
       .catch((e) => setError(e instanceof ApiError ? e.message : 'Gagal memuat laporan'));
   }, [from, to, bad]);
 
-  const m = (v: string) => formatMoney(v, report?.currency ?? 'IDR');
+  const cur = report?.currency ?? 'IDR';
   return (
     <Stack spacing={2}>
-      <Typography variant="h5" component="h1">Laporan</Typography>
+      <PageHeader title="Laporan" />
       <Paper sx={{ p: 2 }}>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ alignItems: { sm: 'center' } }}>
-          <TextField size="small" type="date" label="Dari" value={from} onChange={(e) => setFrom(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-          <TextField size="small" type="date" label="Sampai" value={to} onChange={(e) => setTo(e.target.value)} error={bad} slotProps={{ inputLabel: { shrink: true } }} />
+        <Stack spacing={2}>
+          <TextField type="date" label="Dari" value={from} onChange={(e) => setFrom(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField type="date" label="Sampai" value={to} onChange={(e) => setTo(e.target.value)} error={bad} slotProps={{ inputLabel: { shrink: true } }} />
           <Button component="a" variant="outlined" disabled={bad} href={`/api/v1/reports/transactions.csv?startDate=${from}&endDate=${to}`}>Unduh CSV</Button>
         </Stack>
       </Paper>
@@ -44,33 +45,26 @@ export function ReportsPage() {
       {report && (
         <>
           <Paper sx={{ p: 2 }}>
-            <Typography>Pemasukan {m(report.totalIncome)} · Pengeluaran {m(report.totalExpense)} · Bersih {m(report.netCashflow)}</Typography>
+            <Stack spacing={0.5}>
+              <Typography variant="body2">Pemasukan <AmountText value={report.totalIncome} currency={cur} kind="INCOME" /></Typography>
+              <Typography variant="body2">Pengeluaran <AmountText value={report.totalExpense} currency={cur} kind="EXPENSE" /></Typography>
+              <Typography variant="body2">Bersih <AmountText value={report.netCashflow} currency={cur} /></Typography>
+            </Stack>
           </Paper>
-          <Paper sx={{ overflowX: 'auto' }}>
-            <Table size="small" aria-label="Per kategori">
-              <TableHead><TableRow><TableCell>Kategori</TableCell><TableCell>Jenis</TableCell><TableCell align="right">Total</TableCell></TableRow></TableHead>
-              <TableBody>
-                {report.byCategory.map((c) => (
-                  <TableRow key={c.categoryId}><TableCell>{c.name}</TableCell><TableCell>{c.type === 'INCOME' ? 'Pemasukan' : 'Pengeluaran'}</TableCell><TableCell align="right">{m(c.total)}</TableCell></TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Paper>
-          <Paper sx={{ overflowX: 'auto' }}>
-            <Table size="small" aria-label="Per akun">
-              <TableHead>
-                <TableRow><TableCell>Akun</TableCell><TableCell align="right">Masuk</TableCell><TableCell align="right">Keluar</TableCell><TableCell align="right">Transfer masuk</TableCell><TableCell align="right">Transfer keluar</TableCell></TableRow>
-              </TableHead>
-              <TableBody>
-                {report.byAccount.map((a) => (
-                  <TableRow key={a.accountId}>
-                    <TableCell>{a.name}</TableCell><TableCell align="right">{m(a.income)}</TableCell><TableCell align="right">{m(a.expense)}</TableCell>
-                    <TableCell align="right">{m(a.transferIn)}</TableCell><TableCell align="right">{m(a.transferOut)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </Paper>
+          <Typography variant="subtitle1" component="h2">Per kategori</Typography>
+          {report.byCategory.map((c) => (
+            <ListCard key={c.categoryId} title={c.name} subtitle={c.type === 'INCOME' ? 'Pemasukan' : 'Pengeluaran'}
+              trailing={<AmountText value={c.total} currency={cur} kind={c.type} />} />
+          ))}
+          <Typography variant="subtitle1" component="h2">Per akun</Typography>
+          {report.byAccount.map((a) => (
+            <ListCard key={a.accountId} title={a.name}
+              subtitle={`Transfer masuk ${formatMoney(a.transferIn, cur)} · keluar ${formatMoney(a.transferOut, cur)}`}
+              trailing={<Stack>
+                <AmountText value={a.income} currency={cur} kind="INCOME" />
+                <AmountText value={a.expense} currency={cur} kind="EXPENSE" />
+              </Stack>} />
+          ))}
         </>
       )}
     </Stack>
