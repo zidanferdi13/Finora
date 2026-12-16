@@ -198,6 +198,10 @@ Example summary:
 
 Linked payment transaction must be validated to prevent double-counting.
 
+## 10a. Reports
+- `GET /reports/period?startDate=YYYY-MM-DD&endDate=YYYY-MM-DD&currency=IDR`
+- `GET /reports/transactions.csv?startDate=...&endDate=...`
+
 ## 11. Audit & Health
 - `GET /audit-logs/me`
 - `GET /health`

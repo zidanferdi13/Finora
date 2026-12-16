@@ -13,6 +13,10 @@ export function AppLayout() {
             <Button component={NavLink} to="/dashboard">Dashboard</Button>
             <Button component={NavLink} to="/transactions">Transaksi</Button>
             <Button component={NavLink} to="/transfers">Transfer</Button>
+            <Button component={NavLink} to="/budgets">Anggaran</Button>
+            <Button component={NavLink} to="/savings">Tabungan</Button>
+            <Button component={NavLink} to="/debts">Utang</Button>
+            <Button component={NavLink} to="/reports">Laporan</Button>
             <Button component={NavLink} to="/accounts">Akun</Button>
             <Button component={NavLink} to="/categories">Kategori</Button>
           </Box>

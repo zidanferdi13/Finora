@@ -1,0 +1,56 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { App } from '../../app/App';
+
+const ok = (data: unknown, meta: unknown = null, status = 200) =>
+  new Response(JSON.stringify({ success: true, data, meta }), { status });
+const meta = (total: number) => ({ page: 1, limit: 20, total, totalPages: total ? 1 : 0 });
+const user = { id: 'u1', email: 'a@example.com', name: 'Ana', role: 'USER' };
+const budget = { id: 'b1', name: 'Desember', currency: 'IDR', periodStart: '2026-12-01', periodEnd: '2026-12-31', totalLimit: '1000.00', items: [] };
+const m = (limit: string, actual: string, remaining: string, percent: string, status: string) => ({ limit, actual, remaining, percent, status });
+const progress = { budgetId: 'b1', currency: 'IDR', total: m('1000.00', '1200.50', '-200.50', '120.1', 'OVER'), items: [] };
+const debt = { id: 'd1', name: 'Motor', type: 'INSTALLMENT', principalAmount: '1000.00', startDate: '2026-01-01', dueDate: null, status: 'ACTIVE', paidAmount: '400.50', remainingAmount: '599.50' };
+const expense = { id: 't1', accountId: 'a1', categoryId: 'c1', type: 'EXPENSE', amount: '600.00', transactionDate: '2026-12-15T03:30:00.000Z', description: 'Cicilan Des', notes: null };
+
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? 'GET';
+    if (url === '/api/v1/auth/me') return ok({ user, csrfToken: 'csrf-1' });
+    if (url.startsWith('/api/v1/budgets/b1/progress')) return ok(progress);
+    if (url.startsWith('/api/v1/budgets')) return ok([budget], meta(1));
+    if (url.startsWith('/api/v1/categories')) return ok([], meta(0));
+    if (url.startsWith('/api/v1/debts') && method === 'GET') return ok([debt], meta(1));
+    if (url.startsWith('/api/v1/transactions')) return ok([expense], meta(1));
+    if (method === 'POST') return ok({}, null, 201);
+    return new Response(null, { status: 204 });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe('planning pages', () => {
+  it('budget shows exact actual/limit and over-limit status', async () => {
+    window.history.pushState({}, '', '/budgets');
+    render(<App />);
+    expect(await screen.findByText('Desember')).toBeInTheDocument();
+    expect(await screen.findByText(/IDR 1\.200,5 \/ IDR 1\.000 \(120\.1%\)/)).toBeInTheDocument();
+    expect(screen.getByText('Melebihi batas')).toBeInTheDocument();
+  });
+
+  it('debt payment links an expense transaction and sends decimal strings with CSRF', async () => {
+    window.history.pushState({}, '', '/debts');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /catat pembayaran motor/i }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '100.50');
+    await userEvent.click(within(dialog).getByLabelText(/tautkan transaksi/i));
+    await userEvent.click(await screen.findByRole('option', { name: /cicilan des/i }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    const call = fetchMock.mock.calls.find(([u, i]) => u === '/api/v1/debts/d1/payments' && i?.method === 'POST');
+    expect(call).toBeTruthy();
+    expect(call?.[1].headers['X-CSRF-Token']).toBe('csrf-1');
+    expect(JSON.parse(call?.[1].body)).toMatchObject({ amount: '100.50', transactionId: 't1' });
+  });
+});

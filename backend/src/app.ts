@@ -25,6 +25,14 @@ import { DashboardService } from './modules/dashboard/dashboard.service.js';
 import { TransfersController } from './modules/transfers/transfers.controller.js';
 import { createTransfersRouter } from './modules/transfers/transfers.routes.js';
 import { TransfersService } from './modules/transfers/transfers.service.js';
+import { BudgetsService } from './modules/budgets/budgets.service.js';
+import { createBudgetsRouter } from './modules/budgets/budgets.routes.js';
+import { DebtsService } from './modules/debts/debts.service.js';
+import { createDebtsRouter } from './modules/debts/debts.routes.js';
+import { ReportsService } from './modules/reports/reports.service.js';
+import { createReportsRouter } from './modules/reports/reports.routes.js';
+import { SavingsService } from './modules/savings/savings.service.js';
+import { createSavingsRouter } from './modules/savings/savings.routes.js';
 import { AuthController } from './modules/auth/auth.controller.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { AuthService } from './modules/auth/auth.service.js';
@@ -120,6 +128,12 @@ export function createAppContext(env: Env, prisma: PrismaClient): AppContext {
     '/api/v1/dashboard',
     createDashboardRouter({ controller: new DashboardController(new DashboardService(prisma)), requireAuth }),
   );
+
+  const guards = { requireAuth, requireCsrf };
+  app.use('/api/v1/budgets', createBudgetsRouter({ service: new BudgetsService(prisma), ...guards }));
+  app.use('/api/v1/savings', createSavingsRouter({ service: new SavingsService(prisma), ...guards }));
+  app.use('/api/v1/debts', createDebtsRouter({ service: new DebtsService(prisma), ...guards }));
+  app.use('/api/v1/reports', createReportsRouter({ service: new ReportsService(prisma), requireAuth }));
 
   app.use(notFoundHandler);
   app.use(createErrorHandler(logger));

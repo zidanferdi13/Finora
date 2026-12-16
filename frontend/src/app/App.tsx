@@ -3,6 +3,10 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AppLayout } from '../layouts/AppLayout';
 import { AccountsPage } from '../modules/accounts/AccountsPage';
 import { CategoriesPage } from '../modules/categories/CategoriesPage';
+import { BudgetsPage } from '../modules/budgets/BudgetsPage';
+import { DebtsPage } from '../modules/debts/DebtsPage';
+import { ReportsPage } from '../modules/reports/ReportsPage';
+import { SavingsPage } from '../modules/savings/SavingsPage';
 import { DashboardPage } from '../modules/dashboard/DashboardPage';
 import { TransfersPage } from '../modules/transfers/TransfersPage';
 import { TransactionsPage } from '../modules/transactions/TransactionsPage';
@@ -29,6 +33,10 @@ export function App() {
               <Route path="/accounts" element={<AccountsPage />} />
               <Route path="/transactions" element={<TransactionsPage />} />
               <Route path="/transfers" element={<TransfersPage />} />
+              <Route path="/budgets" element={<BudgetsPage />} />
+              <Route path="/savings" element={<SavingsPage />} />
+              <Route path="/debts" element={<DebtsPage />} />
+              <Route path="/reports" element={<ReportsPage />} />
               <Route path="/categories" element={<CategoriesPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />

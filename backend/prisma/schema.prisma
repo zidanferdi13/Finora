@@ -24,6 +24,25 @@ enum TransactionType {
   EXPENSE
 }
 
+enum SavingsStatus {
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum DebtType {
+  PERSONAL
+  INSTALLMENT
+  CREDIT
+  OTHER
+}
+
+enum DebtStatus {
+  ACTIVE
+  PAID
+  CANCELLED
+}
+
 enum CategoryType {
   INCOME
   EXPENSE
@@ -39,12 +58,17 @@ model User {
   createdAt    DateTime @default(now()) @db.Timestamptz(3)
   updatedAt    DateTime @updatedAt @db.Timestamptz(3)
 
-  sessions   Session[]
-  accounts   Account[]
-  categories   Category[]
-  transactions Transaction[]
-  transfers    Transfer[]
-  auditLogs    AuditLog[]
+  sessions             Session[]
+  accounts             Account[]
+  categories           Category[]
+  transactions         Transaction[]
+  transfers            Transfer[]
+  budgets              Budget[]
+  savingsGoals         SavingsGoal[]
+  savingsContributions SavingsContribution[]
+  debts                Debt[]
+  debtPayments         DebtPayment[]
+  auditLogs            AuditLog[]
 }
 
 model Session {
@@ -83,8 +107,9 @@ model Account {
 
   // Target for future composite ownership FKs (e.g. Transaction(accountId, userId)).
   transactions      Transaction[]
-  outgoingTransfers Transfer[]    @relation("TransferSource")
-  incomingTransfers Transfer[]    @relation("TransferDestination")
+  outgoingTransfers Transfer[]            @relation("TransferSource")
+  incomingTransfers Transfer[]            @relation("TransferDestination")
+  contributions     SavingsContribution[]
 
   @@unique([id, userId])
   @@index([userId, isActive])
@@ -104,6 +129,7 @@ model Category {
 
   user         User?         @relation(fields: [userId], references: [id], onDelete: Restrict)
   transactions Transaction[]
+  budgetItems  BudgetItem[]
 
   @@unique([id, userId])
   @@index([userId, type, isActive])
@@ -138,10 +164,11 @@ model Transaction {
   updatedAt       DateTime        @updatedAt @db.Timestamptz(3)
   deletedAt       DateTime?       @db.Timestamptz(3)
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user         User          @relation(fields: [userId], references: [id], onDelete: Restrict)
   // Composite FK: the account must belong to the same user as the transaction (enforced by the DB).
-  account  Account  @relation(fields: [accountId, userId], references: [id, userId], onDelete: Restrict)
-  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  account      Account       @relation(fields: [accountId, userId], references: [id, userId], onDelete: Restrict)
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  debtPayments DebtPayment[]
 
   @@index([userId, transactionDate])
   @@index([userId, accountId, transactionDate])
@@ -168,4 +195,116 @@ model Transfer {
   @@index([userId, transferDate])
   @@index([userId, sourceAccountId, transferDate])
   @@index([userId, destinationAccountId, transferDate])
+}
+
+model Budget {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @db.Uuid
+  name        String    @db.VarChar(100)
+  currency    String    @default("IDR") @db.Char(3)
+  periodStart DateTime  @db.Date
+  periodEnd   DateTime  @db.Date
+  totalLimit  Decimal   @db.Decimal(20, 2)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  deletedAt   DateTime? @db.Timestamptz(3)
+
+  user  User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  items BudgetItem[]
+
+  @@index([userId, periodStart])
+}
+
+model BudgetItem {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  budgetId    String   @db.Uuid
+  categoryId  String   @db.Uuid
+  limitAmount Decimal  @db.Decimal(20, 2)
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime @updatedAt @db.Timestamptz(3)
+
+  budget   Budget   @relation(fields: [budgetId], references: [id], onDelete: Cascade)
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+
+  @@unique([budgetId, categoryId])
+}
+
+model SavingsGoal {
+  id           String        @id @default(uuid(7)) @db.Uuid
+  userId       String        @db.Uuid
+  name         String        @db.VarChar(100)
+  targetAmount Decimal       @db.Decimal(20, 2)
+  targetDate   DateTime?     @db.Date
+  description  String?       @db.VarChar(500)
+  status       SavingsStatus @default(ACTIVE)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(3)
+  deletedAt    DateTime?     @db.Timestamptz(3)
+
+  user          User                  @relation(fields: [userId], references: [id], onDelete: Restrict)
+  contributions SavingsContribution[]
+
+  @@unique([id, userId])
+  @@index([userId, status])
+}
+
+model SavingsContribution {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  userId           String    @db.Uuid
+  savingsGoalId    String    @db.Uuid
+  accountId        String?   @db.Uuid
+  amount           Decimal   @db.Decimal(20, 2)
+  contributionDate DateTime  @db.Timestamptz(3)
+  notes            String?   @db.VarChar(500)
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt        DateTime? @db.Timestamptz(3)
+
+  user    User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  goal    SavingsGoal @relation(fields: [savingsGoalId, userId], references: [id, userId], onDelete: Restrict)
+  account Account?    @relation(fields: [accountId, userId], references: [id, userId], onDelete: Restrict)
+
+  @@index([savingsGoalId, contributionDate])
+  @@index([userId])
+}
+
+model Debt {
+  id              String     @id @default(uuid(7)) @db.Uuid
+  userId          String     @db.Uuid
+  name            String     @db.VarChar(100)
+  type            DebtType
+  principalAmount Decimal    @db.Decimal(20, 2)
+  startDate       DateTime   @db.Date
+  dueDate         DateTime?  @db.Date
+  status          DebtStatus @default(ACTIVE)
+  notes           String?    @db.VarChar(500)
+  createdAt       DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime   @updatedAt @db.Timestamptz(3)
+  deletedAt       DateTime?  @db.Timestamptz(3)
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  payments DebtPayment[]
+
+  @@unique([id, userId])
+  @@index([userId, status])
+}
+
+model DebtPayment {
+  id            String    @id @default(uuid(7)) @db.Uuid
+  userId        String    @db.Uuid
+  debtId        String    @db.Uuid
+  // Optional link to the EXPENSE transaction that already recorded this money leaving an account.
+  // The payment itself never creates or counts as an expense, so nothing is counted twice.
+  transactionId String?   @db.Uuid
+  amount        Decimal   @db.Decimal(20, 2)
+  paymentDate   DateTime  @db.Timestamptz(3)
+  notes         String?   @db.VarChar(500)
+  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
+  deletedAt     DateTime? @db.Timestamptz(3)
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  debt        Debt         @relation(fields: [debtId, userId], references: [id, userId], onDelete: Restrict)
+  transaction Transaction? @relation(fields: [transactionId], references: [id], onDelete: Restrict)
+
+  @@index([debtId, paymentDate])
+  @@index([userId])
 }

@@ -1,5 +1,12 @@
 # Finora — Change Log
 
+## Sprint 4 — 2026-12-16
+- Budgets and items: per-currency, WIB calendar-day periods; progress = EXPENSE transactions only (transfers, savings and debt payments never count). Status OK / WARNING (>= 80%) / OVER (> 100%).
+- Savings goals and contributions: contribution is an allocation only (no balance or expense effect); real money movement stays a Transfer.
+- Debts and payments: payment never creates an expense. Optional `transactionId` links an existing EXPENSE once (partial unique index); status ACTIVE <-> PAID derives from payments; overpayment rejected.
+- Reports: `GET /reports/period` (income/expense/net, by category, by account with transfers separate) and `GET /reports/transactions.csv` (formula-injection safe, max 366 days / 50k rows).
+- Resolves open items: savings contribution and debt payment relational semantics.
+
 ## Sprint 3 — 2026-12-16
 - Transfer CRUD (soft delete, DB checks: amount > 0, source != destination, composite ownership FKs).
 - Account balance now includes incoming/outgoing transfers; transfers are never income/expense.
@@ -21,7 +28,6 @@
 - Finalize self-registration vs invitation-only.
 - Finalize multi-currency policy.
 - Finalize pending/recurring transaction requirements.
-- Finalize savings contribution and debt payment relational semantics.
 - Finalize composite ownership constraints.
 - Produce and validate complete Prisma schema and SQL migrations.
 - Validate final Dockerfiles and Compose on ARM64.
