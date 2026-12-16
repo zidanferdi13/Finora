@@ -1,5 +1,10 @@
 # Finora — Change Log
 
+## PWA — 2026-12-16
+- Installable PWA: `manifest.webmanifest`, icons (180/192/512), hand-written `sw.js` (no new dependency). Registered in production only.
+- Service worker caches app shell and `/assets/*` only. `/api/*` is never cached (financial data). Offline shows shell; data requires network.
+- Mobile UI redesign (bottom nav, sheets, swatch picker) shipped earlier same day.
+
 ## Sprint 4 — 2026-12-16
 - Budgets and items: per-currency, WIB calendar-day periods; progress = EXPENSE transactions only (transfers, savings and debt payments never count). Status OK / WARNING (>= 80%) / OVER (> 100%).
 - Savings goals and contributions: contribution is an allocation only (no balance or expense effect); real money movement stays a Transfer.
