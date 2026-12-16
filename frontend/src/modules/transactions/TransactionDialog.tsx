@@ -1,8 +1,6 @@
-import {
-  Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField, ToggleButton, ToggleButtonGroup,
-} from '@mui/material';
-import { useMemo, useState, type FormEvent } from 'react';
-import { ApiError } from '../../services/api';
+import { MenuItem, TextField, ToggleButton, ToggleButtonGroup } from '@mui/material';
+import { useMemo, useState } from 'react';
+import { FormDialog } from '../../components/FormDialog';
 import type { Account } from '../accounts/accounts.api';
 import type { Category, CategoryType } from '../categories/categories.api';
 import { type Transaction, type TransactionInput, isoToLocalInput, localInputToIso } from './transactions.api';
@@ -25,8 +23,6 @@ export function TransactionDialog({ transaction, accounts, categories, onClose, 
   const [date, setDate] = useState(isoToLocalInput(transaction?.transactionDate ?? new Date().toISOString()));
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [notes, setNotes] = useState(transaction?.notes ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const typed = useMemo(() => categories.filter((c) => c.type === type), [categories, type]);
   const amountInvalid = amount !== '' && (!AMOUNT_RE.test(amount.trim()) || !/[1-9]/.test(amount));
@@ -38,28 +34,13 @@ export function TransactionDialog({ transaction, accounts, categories, onClose, 
     setCategoryId(''); // a category only fits one type
   };
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!valid) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onSubmit({
-        accountId, categoryId, type, amount: amount.trim(), transactionDate: localInputToIso(date),
-        description: description.trim() || null, notes: notes.trim() || null,
-      });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Tidak dapat terhubung ke server');
-      setBusy(false);
-    }
-  };
+  const submit = () => onSubmit({
+    accountId, categoryId, type, amount: amount.trim(), transactionDate: localInputToIso(date),
+    description: description.trim() || null, notes: notes.trim() || null,
+  });
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm" component="form" onSubmit={submit}>
-      <DialogTitle>{transaction ? 'Ubah transaksi' : 'Transaksi baru'}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          {error && <Alert severity="error">{error}</Alert>}
+    <FormDialog title={transaction ? 'Ubah transaksi' : 'Transaksi baru'} valid={Boolean(valid)} onClose={onClose} onSubmit={submit}>
           <ToggleButtonGroup exclusive fullWidth value={type} onChange={(_, v: CategoryType | null) => changeType(v)} aria-label="Jenis transaksi">
             <ToggleButton value="EXPENSE">Pengeluaran</ToggleButton>
             <ToggleButton value="INCOME">Pemasukan</ToggleButton>
@@ -78,12 +59,6 @@ export function TransactionDialog({ transaction, accounts, categories, onClose, 
           <TextField required label="Tanggal" type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
           <TextField label="Deskripsi" value={description} onChange={(e) => setDescription(e.target.value)} slotProps={{ htmlInput: { maxLength: 255 } }} />
           <TextField label="Catatan" multiline minRows={2} value={notes} onChange={(e) => setNotes(e.target.value)} slotProps={{ htmlInput: { maxLength: 1000 } }} />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={busy}>Batal</Button>
-        <Button type="submit" variant="contained" disabled={busy || !valid}>Simpan</Button>
-      </DialogActions>
-    </Dialog>
+    </FormDialog>
   );
 }

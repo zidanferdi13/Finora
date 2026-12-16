@@ -105,3 +105,29 @@ describe('CategoriesPage', () => {
     await waitFor(() => expect(urls()).toContain('DELETE /api/v1/categories/c9'));
   });
 });
+
+describe('TransactionsPage mobile', () => {
+  it('opens the new-transaction form when the URL has ?new=1', async () => {
+    window.history.pushState({}, '', '/transactions?new=1');
+    render(<App />);
+    expect(await screen.findByRole('dialog', { name: 'Transaksi baru' })).toBeInTheDocument();
+  });
+
+  it('keeps search visible and moves other filters into a Filter sheet that still hit the API', async () => {
+    render(<App />);
+    await screen.findByText('Belanja');
+    expect(screen.queryByLabelText('Jenis')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Filter' }));
+    const sheet = await screen.findByRole('dialog', { name: 'Filter' });
+    await userEvent.click(within(sheet).getByLabelText('Jenis'));
+    await userEvent.click(screen.getByRole('option', { name: 'Pemasukan' }));
+    await waitFor(() => expect(urls().some((u) => u.includes('/transactions?') && u.includes('type=INCOME'))).toBe(true));
+  });
+
+  it('exposes edit and delete buttons with the transaction description in their names', async () => {
+    render(<App />);
+    await screen.findByText('Belanja');
+    expect(screen.getByRole('button', { name: 'Ubah transaksi Belanja' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hapus transaksi Belanja' })).toBeInTheDocument();
+  });
+});

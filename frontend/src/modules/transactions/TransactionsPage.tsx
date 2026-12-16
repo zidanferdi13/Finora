@@ -1,11 +1,15 @@
-import {
-  Alert, Box, Button, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
-  MenuItem, Pagination, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
-} from '@mui/material';
+import { Alert, Box, Button, CircularProgress, IconButton, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { AmountText } from '../../components/AmountText';
+import { BottomSheet } from '../../components/BottomSheet';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
+import { EmptyState } from '../../components/EmptyState';
+import { FilterIcon } from '../../components/icons';
+import { ListCard } from '../../components/ListCard';
+import { PageHeader } from '../../components/PageHeader';
 import { ApiError, type Page } from '../../services/api';
 import { listAccounts, type Account } from '../accounts/accounts.api';
-import { formatMoney } from '../accounts/money';
 import { listCategories, type Category } from '../categories/categories.api';
 import { TransactionDialog } from './TransactionDialog';
 import {
@@ -26,6 +30,16 @@ export function TransactionsPage() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Transaction | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [params, setParams] = useSearchParams();
+
+  // The bottom-bar add button links here with ?new=1; open the form once accounts exist, then drop the param.
+  useEffect(() => {
+    if (params.get('new') === '1' && accounts.length > 0) {
+      setEditing('new');
+      setParams({}, { replace: true });
+    }
+  }, [params, accounts, setParams]);
 
   useEffect(() => {
     // Reference data for filters and the form; a load failure just leaves the lists empty.
@@ -84,66 +98,54 @@ export function TransactionsPage() {
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-        <Typography variant="h5" component="h1">Transaksi</Typography>
-        <Button variant="contained" disabled={accounts.length === 0} onClick={() => setEditing('new')}>Tambah transaksi</Button>
-      </Stack>
+      <PageHeader title="Transaksi" action={<Button variant="contained" disabled={accounts.length === 0} onClick={() => setEditing('new')}>Tambah transaksi</Button>} />
       {accounts.length === 0 && <Alert severity="info">Buat akun terlebih dahulu sebelum mencatat transaksi.</Alert>}
 
-      <Paper sx={{ p: 2 }}>
-        <Stack direction={{ xs: 'column', md: 'row' }} spacing={2} useFlexGap sx={{ flexWrap: 'wrap' }}>
-          <TextField size="small" label="Cari" value={filters.q} onChange={setFilter('q')} />
-          <TextField size="small" select label="Jenis" value={filters.type} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, type: e.target.value, categoryId: '' })); }} sx={{ minWidth: 140 }}>
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <TextField size="small" label="Cari" value={filters.q} onChange={setFilter('q')} />
+        <IconButton aria-label="Filter" onClick={() => setFilterOpen(true)}><FilterIcon /></IconButton>
+      </Stack>
+
+      {error && <Alert severity="error">{error}</Alert>}
+      {!data && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
+      {data && data.items.length === 0 && <EmptyState message="Tidak ada transaksi yang cocok." />}
+      {data?.items.map((t) => (
+        <ListCard
+          key={t.id}
+          title={t.description ?? '—'}
+          subtitle={`${fmtDate(t.transactionDate)} · ${accountName(t.accountId)}`}
+          trailing={<AmountText value={t.amount} currency={currencyOf(t.accountId)} kind={t.type} />}
+          actions={
+            <>
+              <Typography variant="caption" color="text.secondary" sx={{ mr: 'auto', alignSelf: 'center' }}>{categoryName(t.categoryId)}</Typography>
+              <Button size="small" aria-label={`Ubah transaksi ${t.description ?? t.id}`} onClick={() => setEditing(t)}>Ubah</Button>
+              <Button size="small" color="error" aria-label={`Hapus transaksi ${t.description ?? t.id}`} onClick={() => setDeleting(t)}>Hapus</Button>
+            </>
+          }
+        />
+      ))}
+      {data && data.meta.totalPages > 1 && <Pagination count={data.meta.totalPages} page={page} onChange={(_, p) => setPage(p)} sx={{ alignSelf: 'center' }} />}
+
+      <BottomSheet open={filterOpen} title="Filter" onClose={() => setFilterOpen(false)}>
+        <Stack spacing={2} sx={{ pt: 1 }}>
+          <TextField select label="Jenis" value={filters.type} onChange={(e) => { setPage(1); setFilters((f) => ({ ...f, type: e.target.value, categoryId: '' })); }}>
             <MenuItem value="">Semua</MenuItem>
             <MenuItem value="INCOME">Pemasukan</MenuItem>
             <MenuItem value="EXPENSE">Pengeluaran</MenuItem>
           </TextField>
-          <TextField size="small" select label="Akun" value={filters.accountId} onChange={setFilter('accountId')} sx={{ minWidth: 160 }}>
+          <TextField select label="Akun" value={filters.accountId} onChange={setFilter('accountId')}>
             <MenuItem value="">Semua</MenuItem>
             {accounts.map((a) => <MenuItem key={a.id} value={a.id}>{a.name}</MenuItem>)}
           </TextField>
-          <TextField size="small" select label="Kategori" value={filters.categoryId} onChange={setFilter('categoryId')} sx={{ minWidth: 160 }}>
+          <TextField select label="Kategori" value={filters.categoryId} onChange={setFilter('categoryId')}>
             <MenuItem value="">Semua</MenuItem>
             {visibleCategories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
           </TextField>
-          <TextField size="small" type="date" label="Dari" value={filters.from} onChange={setFilter('from')} slotProps={{ inputLabel: { shrink: true } }} />
-          <TextField size="small" type="date" label="Sampai" value={filters.to} onChange={setFilter('to')} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField type="date" label="Dari" value={filters.from} onChange={setFilter('from')} slotProps={{ inputLabel: { shrink: true } }} />
+          <TextField type="date" label="Sampai" value={filters.to} onChange={setFilter('to')} slotProps={{ inputLabel: { shrink: true } }} />
+          <Button variant="contained" onClick={() => setFilterOpen(false)}>Terapkan</Button>
         </Stack>
-      </Paper>
-
-      {error && <Alert severity="error">{error}</Alert>}
-      {!data && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
-      {data && data.items.length === 0 && <Alert severity="info">Tidak ada transaksi yang cocok.</Alert>}
-      {data && data.items.length > 0 && (
-        <Paper sx={{ overflowX: 'auto' }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Tanggal</TableCell><TableCell>Deskripsi</TableCell><TableCell>Kategori</TableCell>
-                <TableCell>Akun</TableCell><TableCell align="right">Jumlah</TableCell><TableCell />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {data.items.map((t) => (
-                <TableRow key={t.id}>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmtDate(t.transactionDate)}</TableCell>
-                  <TableCell>{t.description ?? '—'}</TableCell>
-                  <TableCell>{categoryName(t.categoryId)}</TableCell>
-                  <TableCell>{accountName(t.accountId)}</TableCell>
-                  <TableCell align="right" sx={{ color: t.type === 'INCOME' ? 'success.main' : 'error.main', whiteSpace: 'nowrap' }}>
-                    {t.type === 'INCOME' ? '+' : '−'}{formatMoney(t.amount, currencyOf(t.accountId))}
-                  </TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                    <Button size="small" aria-label={`Ubah transaksi ${t.description ?? t.id}`} onClick={() => setEditing(t)}>Ubah</Button>
-                    <Button size="small" color="error" aria-label={`Hapus transaksi ${t.description ?? t.id}`} onClick={() => setDeleting(t)}>Hapus</Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Paper>
-      )}
-      {data && data.meta.totalPages > 1 && <Pagination count={data.meta.totalPages} page={page} onChange={(_, p) => setPage(p)} />}
+      </BottomSheet>
 
       {editing && (
         <TransactionDialog
@@ -151,14 +153,10 @@ export function TransactionsPage() {
           onClose={() => setEditing(null)} onSubmit={save}
         />
       )}
-      <Dialog open={deleting !== null} onClose={() => setDeleting(null)}>
-        <DialogTitle>Hapus transaksi?</DialogTitle>
-        <DialogContent><DialogContentText>Transaksi ini tidak lagi dihitung pada saldo akun.</DialogContentText></DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleting(null)}>Batal</Button>
-          <Button color="error" onClick={() => void confirmDelete()}>Hapus</Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmSheet
+        open={deleting !== null} title="Hapus transaksi?" message="Transaksi ini tidak lagi dihitung pada saldo akun."
+        confirmLabel="Hapus" onConfirm={() => void confirmDelete()} onCancel={() => setDeleting(null)}
+      />
     </Stack>
   );
 }
