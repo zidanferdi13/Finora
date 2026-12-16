@@ -77,7 +77,9 @@ networks:
     internal: true
 ```
 
-This is a baseline pattern, not a verified production compose file. Validate Dockerfile targets, Prisma CLI availability in build target, generated Prisma Client in production target, API healthcheck, and inter-container network behavior before deployment.
+The repo root holds the real `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile` and `nginx/default.conf` (Sprint 5). Differences from the baseline above: build context is the repo root (npm workspaces, one lockfile); API image runs as non-root `node` with a `/api/v1/health/ready` healthcheck; web is `nginx-unprivileged` on 8080 and waits for a healthy API; web is also on a non-internal `finora-edge` network, because an `internal: true` network cannot publish ports; logs rotate (10 MB x 5).
+
+Status: files written and syntax-reviewed on x86 dev host; **not yet built or run on the Pi** (no Docker on dev host). First deploy must run the checklist in Raspberry-Pi-Setup.md.
 
 ## Environment
 `.env.example`:
@@ -89,7 +91,8 @@ POSTGRES_PASSWORD=CHANGE_ME
 DATABASE_URL=postgresql://finora:CHANGE_ME@finora-db:5432/finora
 APP_ORIGIN=https://YOUR-TAILSCALE-HOSTNAME
 SESSION_TTL_HOURS=168
-CSRF_SECRET=CHANGE_ME
+CSRF_SECRET=CHANGE_ME   # openssl rand -hex 32
+TRUST_PROXY_HOPS=2      # Tailscale Serve -> nginx -> API
 ```
 
 Use strong unique secrets; do not commit `.env`. Add separate secrets where required by implementation. APP_ORIGIN must match actual HTTPS origin.

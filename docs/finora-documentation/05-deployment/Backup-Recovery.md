@@ -9,6 +9,13 @@
 - Record backup time, app version, and migration state.
 - Test restoration regularly.
 
+## Scripts (Sprint 5)
+- `scripts/backup.sh`: `pg_dump -Fc` run inside the db container (credentials never on host argv), writes `finora-<UTC>.dump` + `.meta` (time, git rev, last migration, sha256), mode 600, prunes after `RETENTION_DAYS` (14). Set `AGE_RECIPIENT` to encrypt with `age`; unencrypted backups warn.
+- `scripts/restore.sh FILE.dump`: **verify mode (default)** restores into scratch DB `finora_restore_check`, prints user/account/transaction counts and last migration, drops it. Live DB untouched.
+- `scripts/restore.sh FILE.dump --live`: needs typed `RESTORE`, takes a safety backup first, stops web/api, recreates DB, restores, restarts.
+- Verified on dev host (Postgres 17 tools, docker shimmed): backup, metadata, verify-mode restore. `--live` mode and `age` encryption not exercised. Run a verify restore on the Pi after first deploy and monthly.
+- Cron example: `15 3 * * * cd /opt/finora && AGE_RECIPIENT=age1... ./scripts/backup.sh >> backups/cron.log 2>&1`. Copy `.age` files off the Pi (Tailscale `scp`/rsync).
+
 ## Example Logical Backup
 Run with credentials supplied securely by the deployment environment:
 ```bash

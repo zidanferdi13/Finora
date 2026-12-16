@@ -1,0 +1,81 @@
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
+services:
+  finora-db:
+    logging: *logging
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - finora_postgres_data:/var/lib/postgresql/data
+    networks: [finora-internal]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  finora-migrate:
+    logging: *logging
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: build
+    restart: "no"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+    depends_on:
+      finora-db:
+        condition: service_healthy
+    networks: [finora-internal]
+
+  finora-api:
+    logging: *logging
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: production
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATABASE_URL: ${DATABASE_URL}
+      APP_ORIGIN: ${APP_ORIGIN}
+      CSRF_SECRET: ${CSRF_SECRET}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+      ALLOW_PUBLIC_REGISTRATION: ${ALLOW_PUBLIC_REGISTRATION:-false}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
+    depends_on:
+      finora-db:
+        condition: service_healthy
+      finora-migrate:
+        condition: service_completed_successfully
+    networks: [finora-internal]
+
+  finora-web:
+    logging: *logging
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      finora-api:
+        condition: service_healthy
+    networks: [finora-internal, finora-edge]
+
+volumes:
+  finora_postgres_data:
+
+networks:
+  # No external access: db and api are reachable only from other Finora containers.
+  finora-internal:
+    internal: true
+  # Needed only so the web container can publish its loopback port.
+  finora-edge:

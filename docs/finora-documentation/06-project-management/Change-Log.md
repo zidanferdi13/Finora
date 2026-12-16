@@ -7,6 +7,13 @@
 - Reports: `GET /reports/period` (income/expense/net, by category, by account with transfers separate) and `GET /reports/transactions.csv` (formula-injection safe, max 366 days / 50k rows).
 - Resolves open items: savings contribution and debt payment relational semantics.
 
+## Sprint 5 — 2026-12-16
+- Production hardening: Dockerfiles (API multi-stage non-root, web nginx-unprivileged), `docker-compose.yml`, `nginx/default.conf` (security headers, CSP, `/api` proxy), log rotation.
+- `.env.example` now includes `CSRF_SECRET`; `TRUST_PROXY_HOPS=2` for Tailscale Serve + nginx.
+- `scripts/backup.sh`, `scripts/restore.sh` (verify mode + guarded live restore).
+- Tests: unauthenticated sweep of all protected routes, `__Host-` Secure/HttpOnly/SameSite cookie over HTTPS origin, malformed/oversized body, SQL-ish input, 3000-transaction latency ceilings.
+- Not yet verified: Docker build on ARM64/Pi, Tailscale Serve, iPhone Safari (checklists in Raspberry-Pi-Setup.md).
+
 ## Sprint 3 — 2026-12-16
 - Transfer CRUD (soft delete, DB checks: amount > 0, source != destination, composite ownership FKs).
 - Account balance now includes incoming/outgoing transfers; transfers are never income/expense.
