@@ -12,7 +12,8 @@
 - `.env.example` now includes `CSRF_SECRET`; `TRUST_PROXY_HOPS=2` for Tailscale Serve + nginx.
 - `scripts/backup.sh`, `scripts/restore.sh` (verify mode + guarded live restore).
 - Tests: unauthenticated sweep of all protected routes, `__Host-` Secure/HttpOnly/SameSite cookie over HTTPS origin, malformed/oversized body, SQL-ish input, 3000-transaction latency ceilings.
-- Not yet verified: Docker build on ARM64/Pi, Tailscale Serve, iPhone Safari (checklists in Raspberry-Pi-Setup.md).
+- Verified 2026-12-16: app opens from phone over Tailscale (HTTPS). Full test run: backend 95/95 (one test needs `--testTimeout=30000` on Pi; default 5s flaky), frontend 14/14, typecheck clean.
+- Not yet recorded: cookie flag check, rate-limit IP check, reboot persistence, restore drill, Safari iPhone checklist results (Raspberry-Pi-Setup.md).
 
 ## Sprint 3 — 2026-12-16
 - Transfer CRUD (soft delete, DB checks: amount > 0, source != destination, composite ownership FKs).

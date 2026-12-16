@@ -52,7 +52,7 @@ Acceptance: transfer adjusts both accounts correctly but is not income/expense; 
 Acceptance: progress correct, no duplicate debt expense, ownership validated.
 
 ## Sprint 5 — Production Hardening
-Status: code/scripts/tests/docs done on dev host; Pi build, Tailscale Serve, iPhone run pending (see Raspberry-Pi-Setup.md checklists).
+Status: code/scripts/tests/docs done. Pi deployment reachable from phone via Tailscale Serve (2026-12-16, user-confirmed). Still unrecorded: full first-deploy checklist items (cookie flags, rate-limit IP, reboot persistence, restore drill) and Safari iPhone checklist details (see Raspberry-Pi-Setup.md).
 - ARM64 build.
 - Tailscale Serve.
 - HTTPS cookie validation.
