@@ -1,6 +1,6 @@
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from '@mui/material';
-import { useState, type FormEvent } from 'react';
-import { ApiError } from '../../services/api';
+import { MenuItem, TextField } from '@mui/material';
+import { useState } from 'react';
+import { FormDialog } from '../../components/FormDialog';
 import type { Account } from '../accounts/accounts.api';
 import { isoToLocalInput, localInputToIso } from '../transactions/transactions.api';
 import type { Transfer, TransferInput } from './transfers.api';
@@ -20,8 +20,6 @@ export function TransferDialog({ transfer, accounts, onClose, onSubmit }: Props)
   const [amount, setAmount] = useState(transfer?.amount ?? '');
   const [date, setDate] = useState(isoToLocalInput(transfer?.transferDate ?? new Date().toISOString()));
   const [description, setDescription] = useState(transfer?.description ?? '');
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
 
   const currency = (id: string) => accounts.find((a) => a.id === id)?.currency;
   const sameAccount = source !== '' && source === dest;
@@ -29,28 +27,13 @@ export function TransferDialog({ transfer, accounts, onClose, onSubmit }: Props)
   const amountInvalid = amount !== '' && (!AMOUNT_RE.test(amount.trim()) || !/[1-9]/.test(amount));
   const valid = source && dest && !sameAccount && !mismatch && amount !== '' && !amountInvalid && date !== '';
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!valid) return;
-    setBusy(true);
-    setError(null);
-    try {
-      await onSubmit({
-        sourceAccountId: source, destinationAccountId: dest, amount: amount.trim(),
-        transferDate: localInputToIso(date), description: description.trim() || null,
-      });
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Tidak dapat terhubung ke server');
-      setBusy(false);
-    }
-  };
+  const submit = () => onSubmit({
+    sourceAccountId: source, destinationAccountId: dest, amount: amount.trim(),
+    transferDate: localInputToIso(date), description: description.trim() || null,
+  });
 
   return (
-    <Dialog open onClose={onClose} fullWidth maxWidth="sm" component="form" onSubmit={submit}>
-      <DialogTitle>{transfer ? 'Ubah transfer' : 'Transfer baru'}</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ pt: 1 }}>
-          {error && <Alert severity="error">{error}</Alert>}
+    <FormDialog title={transfer ? 'Ubah transfer' : 'Transfer baru'} valid={Boolean(valid)} onClose={onClose} onSubmit={submit}>
           <TextField select required label="Dari akun" value={source} onChange={(e) => setSource(e.target.value)}>
             {accounts.map((a) => <MenuItem key={a.id} value={a.id}>{a.name}</MenuItem>)}
           </TextField>
@@ -68,12 +51,6 @@ export function TransferDialog({ transfer, accounts, onClose, onSubmit }: Props)
           />
           <TextField required label="Tanggal" type="datetime-local" value={date} onChange={(e) => setDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
           <TextField label="Deskripsi" value={description} onChange={(e) => setDescription(e.target.value)} slotProps={{ htmlInput: { maxLength: 255 } }} />
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose} disabled={busy}>Batal</Button>
-        <Button type="submit" variant="contained" disabled={busy || !valid}>Simpan</Button>
-      </DialogActions>
-    </Dialog>
+    </FormDialog>
   );
 }

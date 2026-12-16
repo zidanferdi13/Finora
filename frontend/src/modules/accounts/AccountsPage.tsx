@@ -1,14 +1,15 @@
-import {
-  Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText,
-  DialogTitle, IconButton, Pagination, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography,
-} from '@mui/material';
+import { Alert, Box, Button, CircularProgress, IconButton, Pagination, Stack } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
+import { AmountText } from '../../components/AmountText';
+import { ConfirmSheet } from '../../components/ConfirmSheet';
+import { EmptyState } from '../../components/EmptyState';
+import { ListCard } from '../../components/ListCard';
+import { PageHeader } from '../../components/PageHeader';
 import { ApiError, type Page } from '../../services/api';
 import { AccountDialog } from './AccountDialog';
 import {
   TYPE_LABEL, createAccount, deleteAccount, listAccounts, updateAccount, type Account, type AccountInput,
 } from './accounts.api';
-import { formatMoney } from './money';
 
 export function AccountsPage() {
   const [page, setPage] = useState(1);
@@ -60,63 +61,36 @@ export function AccountsPage() {
 
   return (
     <Stack spacing={2}>
-      <Stack direction="row" sx={{ justifyContent: "space-between", alignItems: "center" }}>
-        <Typography variant="h5" component="h1">Akun</Typography>
-        <Button variant="contained" onClick={() => setEditing('new')}>Tambah akun</Button>
-      </Stack>
+      <PageHeader title="Akun" action={<Button variant="contained" onClick={() => setEditing('new')}>Tambah akun</Button>} />
       {error && <Alert severity="error">{error}</Alert>}
       {!data && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
-      {data && data.items.length === 0 && (
-        <Alert severity="info">Belum ada akun. Tambahkan akun pertama Anda.</Alert>
-      )}
-      {data && data.items.length > 0 && (
-        <Paper sx={{ overflowX: 'auto' }}>
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>Nama</TableCell><TableCell>Jenis</TableCell>
-                <TableCell align="right">Saldo</TableCell><TableCell>Status</TableCell><TableCell />
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {data.items.map((a) => (
-                <TableRow key={a.id}>
-                  <TableCell>
-                    {a.name}
-                    {a.institution && <Typography variant="caption" sx={{ display: "block", color: "text.secondary" }}>{a.institution}</Typography>}
-                  </TableCell>
-                  <TableCell>{TYPE_LABEL[a.type]}</TableCell>
-                  <TableCell align="right">{formatMoney(a.currentBalance, a.currency)}</TableCell>
-                  <TableCell><Chip size="small" label={a.isActive ? 'Aktif' : 'Nonaktif'} color={a.isActive ? 'success' : 'default'} /></TableCell>
-                  <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
-                    <IconButton size="small" aria-label={`Ubah ${a.name}`} onClick={() => setEditing(a)}>✎</IconButton>
-                    <Button size="small" onClick={() => void toggleActive(a)}>{a.isActive ? 'Nonaktifkan' : 'Aktifkan'}</Button>
-                    <Button size="small" color="error" onClick={() => setDeleting(a)} aria-label={`Hapus ${a.name}`}>Hapus</Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </Paper>
-      )}
+      {data && data.items.length === 0 && <EmptyState message="Belum ada akun. Tambahkan akun pertama Anda." />}
+      {data?.items.map((a) => (
+        <ListCard
+          key={a.id}
+          title={a.name}
+          subtitle={[TYPE_LABEL[a.type], a.institution, a.isActive ? 'Aktif' : 'Nonaktif'].filter(Boolean).join(' · ')}
+          trailing={<AmountText value={a.currentBalance} currency={a.currency} />}
+          actions={
+            <>
+              <IconButton size="small" aria-label={`Ubah ${a.name}`} onClick={() => setEditing(a)}>✎</IconButton>
+              <Button size="small" onClick={() => void toggleActive(a)}>{a.isActive ? 'Nonaktifkan' : 'Aktifkan'}</Button>
+              <Button size="small" color="error" onClick={() => setDeleting(a)} aria-label={`Hapus ${a.name}`}>Hapus</Button>
+            </>
+          }
+        />
+      ))}
       {data && data.meta.totalPages > 1 && (
-        <Pagination count={data.meta.totalPages} page={page} onChange={(_, p) => setPage(p)} />
+        <Pagination count={data.meta.totalPages} page={page} onChange={(_, p) => setPage(p)} sx={{ alignSelf: 'center' }} />
       )}
       {editing && (
         <AccountDialog account={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSubmit={save} />
       )}
-      <Dialog open={deleting !== null} onClose={() => setDeleting(null)}>
-        <DialogTitle>Hapus akun?</DialogTitle>
-        <DialogContent>
-          <DialogContentText>
-            Akun “{deleting?.name}” akan disembunyikan. Riwayat keuangan tetap tersimpan.
-          </DialogContentText>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDeleting(null)}>Batal</Button>
-          <Button color="error" onClick={() => void confirmDelete()}>Hapus</Button>
-        </DialogActions>
-      </Dialog>
+      <ConfirmSheet
+        open={deleting !== null} title="Hapus akun?" confirmLabel="Hapus"
+        message={`Akun “${deleting?.name ?? ''}” akan disembunyikan. Riwayat keuangan tetap tersimpan.`}
+        onConfirm={() => void confirmDelete()} onCancel={() => setDeleting(null)}
+      />
     </Stack>
   );
 }

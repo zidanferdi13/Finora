@@ -69,4 +69,14 @@ describe('App', () => {
     await userEvent.type(balance, '1.234');
     expect(screen.getByRole('button', { name: /simpan/i })).toBeDisabled();
   });
+
+  it('wraps a very long account name in a card instead of overflowing', async () => {
+    const longName = 'Rekening '.concat('X'.repeat(80));
+    fetchMock
+      .mockResolvedValueOnce(ok({ user, csrfToken: 'c' }))
+      .mockResolvedValueOnce(ok([{ ...account, name: longName }], pageMeta));
+    window.history.pushState({}, '', '/accounts');
+    render(<App />);
+    expect(await screen.findByText(longName)).toHaveStyle({ overflowWrap: 'anywhere' });
+  });
 });
