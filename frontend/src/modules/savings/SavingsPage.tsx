@@ -1,15 +1,14 @@
-import { Alert, Box, Button, Chip, CircularProgress, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, Stack, TextField } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
 import { EmptyState } from '../../components/EmptyState';
+import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 import { PageHeader } from '../../components/PageHeader';
-import { ProgressBar } from '../../components/ProgressBar';
+import { useConfirmAction } from '../../components/useConfirmAction';
+import { GoalProgressCard } from './GoalProgressCard';
 import { ApiError } from '../../services/api';
-import { formatMoney } from '../accounts/money';
 import { localInputToIso } from '../transactions/transactions.api';
 import { addContribution, createGoal, deleteGoal, listGoals, updateGoal, type Goal } from './savings.api';
-
-const STATUS_LABEL = { ACTIVE: 'Aktif', COMPLETED: 'Tercapai', CANCELLED: 'Dibatalkan' } as const;
 
 export function SavingsPage() {
   const [goals, setGoals] = useState<Goal[] | null>(null);
@@ -26,34 +25,22 @@ export function SavingsPage() {
     try { await fn(); await load(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Aksi gagal'); }
   };
 
+  const { confirm, sheet } = useConfirmAction();
+
   return (
     <Stack spacing={2}>
       <PageHeader title="Tabungan" action={<Button variant="contained" onClick={() => setCreating(true)}>Tambah target</Button>} />
       <Alert severity="info">Kontribusi hanya alokasi ke target; tidak mengubah saldo akun. Pindahkan dana nyata lewat Transfer.</Alert>
       {error && <Alert severity="error">{error}</Alert>}
-      {!goals && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
+      {!goals && !error && <LoadingSkeleton />}
       {goals?.length === 0 && <EmptyState message="Belum ada target tabungan." />}
       {goals?.map((g) => (
-        <Paper key={g.id} sx={{ p: 2 }}>
-          <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-            <Box>
-              <Typography variant="h6" component="h2" sx={{ overflowWrap: 'anywhere' }}>{g.name} <Chip size="small" label={STATUS_LABEL[g.status]} /></Typography>
-              {g.targetDate && <Typography variant="body2" color="text.secondary">Target {g.targetDate}</Typography>}
-            </Box>
-            <Stack direction="row" spacing={1}>
-              <Button size="small" disabled={g.status !== 'ACTIVE'} aria-label={`Tambah kontribusi ${g.name}`} onClick={() => setContributing(g)}>Kontribusi</Button>
-              {g.status === 'ACTIVE' && <Button size="small" onClick={act(() => updateGoal(g.id, { status: 'COMPLETED' }))}>Tandai tercapai</Button>}
-              <Button size="small" color="error" aria-label={`Hapus target ${g.name}`} onClick={act(() => deleteGoal(g.id))}>Hapus</Button>
-            </Stack>
-          </Stack>
-          <Typography variant="body2" sx={{ mt: 1 }}>
-            {formatMoney(g.savedAmount, 'IDR')} / {formatMoney(g.targetAmount, 'IDR')} ({g.percent}%) · sisa {formatMoney(g.remainingAmount, 'IDR')}
-          </Typography>
-          <ProgressBar percent={g.percent} color="success.main" label={`${g.name} ${g.percent}%`} />
-        </Paper>
+        <GoalProgressCard key={g.id} goal={g} onContribute={() => setContributing(g)}
+          onComplete={act(() => updateGoal(g.id, { status: 'COMPLETED' }))} onDelete={() => confirm('Hapus target?', `Target “${g.name}” akan dihapus dari daftar. Saldo akun tidak berubah.`, act(() => deleteGoal(g.id)))} />
       ))}
       {creating && <GoalDialog onClose={() => setCreating(false)} onSaved={async () => { setCreating(false); await load(); }} />}
       {contributing && <ContributionDialog goal={contributing} onClose={() => setContributing(null)} onSaved={async () => { setContributing(null); await load(); }} />}
+      {sheet}
     </Stack>
   );
 }

@@ -19,3 +19,4 @@ export const getSummary = (p: Period) => api<Summary>('GET', `/dashboard/summary
 export const getBreakdown = (p: Period) => api<Breakdown>('GET', `/dashboard/expense-breakdown?period=${p}`).then((r) => r.data);
 export const getCashflow = () => api<Cashflow>('GET', '/dashboard/monthly-cashflow?months=6').then((r) => r.data);
 export const getRecent = () => api<RecentItem[]>('GET', '/dashboard/recent-transactions?limit=8').then((r) => r.data);
+export const monthLabel = (m: string) => new Date(`${m}-01T00:00:00`).toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });

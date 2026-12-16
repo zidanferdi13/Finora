@@ -27,8 +27,8 @@ export function LoginPage() {
   };
 
   return (
-    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2 }}>
-      <Paper component="form" onSubmit={submit} sx={{ p: 3, width: '100%', maxWidth: 400, borderRadius: 4 }}>
+    <Box sx={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', p: 2, background: 'linear-gradient(160deg, #EAF4F8 0%, #F0FAF5 60%, #DDF5EA 100%)' }}>
+      <Paper component="form" onSubmit={submit} sx={{ p: { xs: 3, sm: 4 }, width: '100%', maxWidth: 420, borderRadius: 6 }}>
         <Stack spacing={2.5}>
           <Typography variant="h4" component="p" sx={{ fontWeight: 800, color: 'primary.main', textAlign: 'center' }}>Finora</Typography>
           <Typography variant="h6" component="h1" sx={{ textAlign: 'center' }}>Masuk ke Finora</Typography>

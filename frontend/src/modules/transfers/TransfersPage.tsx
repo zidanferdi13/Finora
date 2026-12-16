@@ -1,9 +1,10 @@
-import { Alert, Box, Button, CircularProgress, Pagination, Stack } from '@mui/material';
+import { Alert, Box, Button, Pagination, Stack } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { AmountText } from '../../components/AmountText';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { EmptyState } from '../../components/EmptyState';
 import { ListCard } from '../../components/ListCard';
+import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 import { PageHeader } from '../../components/PageHeader';
 import { ApiError, type Page } from '../../services/api';
 import { listAccounts, type Account } from '../accounts/accounts.api';
@@ -64,7 +65,7 @@ export function TransfersPage() {
       <PageHeader title="Transfer" action={<Button variant="contained" disabled={active.length < 2} onClick={() => setEditing('new')}>Tambah transfer</Button>} />
       {accounts.length > 0 && active.length < 2 && <Alert severity="info">Butuh minimal dua akun aktif untuk transfer.</Alert>}
       {error && <Alert severity="error">{error}</Alert>}
-      {!data && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
+      {!data && !error && <LoadingSkeleton />}
       {data && data.items.length === 0 && <EmptyState message="Belum ada transfer." />}
       {data?.items.map((t) => (
         <ListCard

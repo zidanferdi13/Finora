@@ -14,6 +14,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     if (url === '/api/v1/auth/me') return ok({ user, csrfToken: 'c' });
     if (url.startsWith('/api/v1/reports/period')) return ok(report);
+    if (url.startsWith('/api/v1/dashboard/monthly-cashflow')) return ok({ currency: 'IDR', items: [{ month: '2026-12', income: '3000.00', expense: '1250.50', net: '1749.50' }] });
     return ok([]);
   }));
   window.history.pushState({}, '', '/reports');
@@ -30,5 +31,9 @@ describe('ReportsPage', () => {
   it('shows each account with its name', async () => {
     render(<App />);
     expect(await screen.findByText('Bank Utama')).toBeInTheDocument();
+  });
+  it('shows the 6-month cashflow trend', async () => {
+    render(<App />);
+    expect(await screen.findByText('Arus kas 6 bulan terakhir')).toBeInTheDocument();
   });
 });

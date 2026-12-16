@@ -1,9 +1,10 @@
-import { Alert, Box, Button, CircularProgress, IconButton, Pagination, Stack } from '@mui/material';
+import { Alert, Box, Button, IconButton, Pagination, Stack } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { AmountText } from '../../components/AmountText';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { EmptyState } from '../../components/EmptyState';
-import { ListCard } from '../../components/ListCard';
+import { AccountCard } from '../../components/AccountCard';
+import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 import { PageHeader } from '../../components/PageHeader';
 import { ApiError, type Page } from '../../services/api';
 import { AccountDialog } from './AccountDialog';
@@ -61,16 +62,19 @@ export function AccountsPage() {
 
   return (
     <Stack spacing={2}>
-      <PageHeader title="Akun" action={<Button variant="contained" onClick={() => setEditing('new')}>Tambah akun</Button>} />
+      <PageHeader title="Akun" description="Rekening bank, e-wallet, dan tunai" action={<Button variant="contained" onClick={() => setEditing('new')}>Tambah akun</Button>} />
       {error && <Alert severity="error">{error}</Alert>}
-      {!data && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
+      {!data && !error && <LoadingSkeleton />}
       {data && data.items.length === 0 && <EmptyState message="Belum ada akun. Tambahkan akun pertama Anda." />}
+      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' } }}>
       {data?.items.map((a) => (
-        <ListCard
+        <AccountCard
           key={a.id}
-          title={a.name}
+          name={a.name}
+          color={a.color}
+          inactive={!a.isActive}
           subtitle={[TYPE_LABEL[a.type], a.institution, a.isActive ? 'Aktif' : 'Nonaktif'].filter(Boolean).join(' · ')}
-          trailing={<AmountText value={a.currentBalance} currency={a.currency} />}
+          balance={<AmountText value={a.currentBalance} currency={a.currency} />}
           actions={
             <>
               <IconButton size="small" aria-label={`Ubah ${a.name}`} onClick={() => setEditing(a)}>✎</IconButton>
@@ -80,6 +84,7 @@ export function AccountsPage() {
           }
         />
       ))}
+      </Box>
       {data && data.meta.totalPages > 1 && (
         <Pagination count={data.meta.totalPages} page={page} onChange={(_, p) => setPage(p)} sx={{ alignSelf: 'center' }} />
       )}

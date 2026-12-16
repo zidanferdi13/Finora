@@ -5,6 +5,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { FormDialog } from '../../components/FormDialog';
 import { ListCard } from '../../components/ListCard';
 import { PageHeader } from '../../components/PageHeader';
+import { useConfirmAction } from '../../components/useConfirmAction';
 import { ApiError } from '../../services/api';
 import {
   CATEGORY_TYPE_LABEL, createCategory, deleteCategory, listCategories, updateCategory, type Category, type CategoryType,
@@ -58,6 +59,8 @@ export function CategoriesPage() {
     }
   };
 
+  const { confirm, sheet } = useConfirmAction();
+
   return (
     <Stack spacing={2}>
       <PageHeader title="Kategori" action={<Button variant="contained" onClick={() => setEditing('new')}>Tambah kategori</Button>} />
@@ -75,7 +78,7 @@ export function CategoriesPage() {
           actions={c.isSystem ? undefined : (
             <>
               <Button size="small" aria-label={`Ubah ${c.name}`} onClick={() => setEditing(c)}>Ubah</Button>
-              <Button size="small" color="error" aria-label={`Hapus ${c.name}`} onClick={() => void remove(c)}>Hapus</Button>
+              <Button size="small" color="error" aria-label={`Hapus ${c.name}`} onClick={() => confirm('Hapus kategori?', `Kategori “${c.name}” akan disembunyikan. Riwayat transaksi tetap tersimpan.`, () => remove(c))}>Hapus</Button>
             </>
           )}
         />
@@ -87,6 +90,7 @@ export function CategoriesPage() {
           onSaved={async () => { setEditing(null); await load(); }}
         />
       )}
+      {sheet}
     </Stack>
   );
 }

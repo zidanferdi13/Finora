@@ -15,3 +15,5 @@ export const updateGoal = (id: string, i: Partial<GoalInput> & { status?: Goal['
 export const deleteGoal = (id: string) => api<void>('DELETE', `/savings/goals/${id}`);
 export const addContribution = (id: string, amount: string, contributionDate: string) =>
   api('POST', `/savings/goals/${id}/contributions`, { amount, contributionDate });
+
+export const STATUS_LABEL = { ACTIVE: 'Aktif', COMPLETED: 'Tercapai', CANCELLED: 'Dibatalkan' } as const;

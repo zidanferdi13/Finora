@@ -1,12 +1,13 @@
-import { Alert, Badge, Box, Button, CircularProgress, IconButton, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Badge, Box, Button, IconButton, MenuItem, Pagination, Stack, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AmountText } from '../../components/AmountText';
 import { BottomSheet } from '../../components/BottomSheet';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { EmptyState } from '../../components/EmptyState';
-import { FilterIcon } from '../../components/icons';
-import { ListCard } from '../../components/ListCard';
+import { ArrowDownIcon, ArrowUpIcon, FilterIcon } from '../../components/icons';
+import { ListCard, RoundBadge } from '../../components/ListCard';
+import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 import { PageHeader } from '../../components/PageHeader';
 import { ApiError, type Page } from '../../services/api';
 import { listAccounts, type Account } from '../accounts/accounts.api';
@@ -99,7 +100,7 @@ export function TransactionsPage() {
 
   return (
     <Stack spacing={2}>
-      <PageHeader title="Transaksi" action={<Button variant="contained" disabled={accounts.length === 0} onClick={() => setEditing('new')}>Tambah transaksi</Button>} />
+      <PageHeader title="Transaksi" description="Riwayat pemasukan dan pengeluaran" action={<Button variant="contained" disabled={accounts.length === 0} onClick={() => setEditing('new')}>Tambah transaksi</Button>} />
       {accounts.length === 0 && <Alert severity="info">Buat akun terlebih dahulu sebelum mencatat transaksi.</Alert>}
 
       <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
@@ -110,11 +111,12 @@ export function TransactionsPage() {
       </Stack>
 
       {error && <Alert severity="error">{error}</Alert>}
-      {!data && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
+      {!data && !error && <LoadingSkeleton />}
       {data && data.items.length === 0 && <EmptyState message="Tidak ada transaksi yang cocok." />}
       {data?.items.map((t) => (
         <ListCard
           key={t.id}
+          leading={t.type === 'INCOME' ? <RoundBadge color="--mui-palette-success-main"><ArrowDownIcon /></RoundBadge> : <RoundBadge color="--mui-palette-error-main"><ArrowUpIcon /></RoundBadge>}
           title={t.description ?? '—'}
           subtitle={`${fmtDate(t.transactionDate)} · ${accountName(t.accountId)}`}
           trailing={<AmountText value={t.amount} currency={currencyOf(t.accountId)} kind={t.type} />}

@@ -8,6 +8,7 @@ import { DebtsPage } from '../modules/debts/DebtsPage';
 import { ReportsPage } from '../modules/reports/ReportsPage';
 import { SavingsPage } from '../modules/savings/SavingsPage';
 import { DashboardPage } from '../modules/dashboard/DashboardPage';
+import { SettingsPage } from '../modules/settings/SettingsPage';
 import { TransfersPage } from '../modules/transfers/TransfersPage';
 import { TransactionsPage } from '../modules/transactions/TransactionsPage';
 import { AuthProvider, useAuth } from '../modules/auth/AuthContext';
@@ -38,6 +39,7 @@ export function App() {
               <Route path="/debts" element={<DebtsPage />} />
               <Route path="/reports" element={<ReportsPage />} />
               <Route path="/categories" element={<CategoriesPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
             </Route>
             <Route path="*" element={<Navigate to="/dashboard" replace />} />
           </Routes>

@@ -1,14 +1,15 @@
-import { Alert, Box, Button, Chip, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Button, MenuItem, Stack, TextField } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
 import { EmptyState } from '../../components/EmptyState';
+import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 import { PageHeader } from '../../components/PageHeader';
-import { ProgressBar } from '../../components/ProgressBar';
+import { useConfirmAction } from '../../components/useConfirmAction';
+import { BudgetProgressCard } from './BudgetProgressCard';
 import { ApiError } from '../../services/api';
-import { formatMoney } from '../accounts/money';
 import { listCategories, type Category } from '../categories/categories.api';
 import {
-  STATUS_COLOR, STATUS_LABEL, addBudgetItem, createBudget, deleteBudget, deleteBudgetItem, getProgress, listBudgets,
+  addBudgetItem, createBudget, deleteBudget, deleteBudgetItem, getProgress, listBudgets,
   type Budget, type Progress,
 } from './budgets.api';
 
@@ -40,41 +41,19 @@ export function BudgetsPage() {
     try { await fn(); await load(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Aksi gagal'); }
   };
 
+  const { confirm, sheet } = useConfirmAction();
+
   return (
     <Stack spacing={2}>
       <PageHeader title="Anggaran" action={<Button variant="contained" onClick={() => setCreating(true)}>Tambah anggaran</Button>} />
       {error && <Alert severity="error">{error}</Alert>}
-      {!budgets && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
+      {!budgets && !error && <LoadingSkeleton />}
       {budgets?.length === 0 && <EmptyState message="Belum ada anggaran." />}
-      {budgets?.map((b) => {
-        const p = progress[b.id];
-        const m = (v: string) => formatMoney(v, b.currency);
-        return (
-          <Paper key={b.id} sx={{ p: 2 }}>
-            <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-              <Box>
-                <Typography variant="h6" component="h2" sx={{ overflowWrap: 'anywhere' }}>{b.name}</Typography>
-                <Typography variant="body2" color="text.secondary">{b.periodStart} – {b.periodEnd}</Typography>
-              </Box>
-              <Stack direction="row" spacing={1}>
-                <Button size="small" onClick={() => setItemFor(b)}>Tambah kategori</Button>
-                <Button size="small" color="error" aria-label={`Hapus anggaran ${b.name}`} onClick={act(() => deleteBudget(b.id))}>Hapus</Button>
-              </Stack>
-            </Stack>
-            {p && (
-              <Stack spacing={1.5} sx={{ mt: 2 }}>
-                <Row label="Total" m={p.total} money={m} />
-                {p.items.map((i) => (
-                  <Box key={i.itemId}>
-                    <Row label={i.categoryName} m={i} money={m} />
-                    <Button size="small" color="error" aria-label={`Hapus batas ${i.categoryName}`} onClick={act(() => deleteBudgetItem(b.id, i.itemId))}>Hapus batas</Button>
-                  </Box>
-                ))}
-              </Stack>
-            )}
-          </Paper>
-        );
-      })}
+      {budgets?.map((b) => (
+        <BudgetProgressCard key={b.id} budget={b} progress={progress[b.id]} onAddItem={() => setItemFor(b)}
+          onDelete={() => confirm('Hapus anggaran?', `Anggaran “${b.name}” akan dihapus dari daftar. Transaksi tidak berubah.`, act(() => deleteBudget(b.id)))}
+          onDeleteItem={(itemId) => confirm('Hapus batas kategori?', `Batas “${progress[b.id]?.items.find((i) => i.itemId === itemId)?.categoryName ?? ''}” akan dihapus dari anggaran ini.`, act(() => deleteBudgetItem(b.id, itemId)))} />
+      ))}
       {creating && <BudgetDialog onClose={() => setCreating(false)} onSaved={async () => { setCreating(false); await load(); }} />}
       {itemFor && (
         <ItemDialog
@@ -82,22 +61,8 @@ export function BudgetsPage() {
           onClose={() => setItemFor(null)} onSaved={async () => { setItemFor(null); await load(); }}
         />
       )}
+      {sheet}
     </Stack>
-  );
-}
-
-function Row({ label, m, money }: { label: string; m: Progress['total']; money: (v: string) => string }) {
-  return (
-    <Box>
-      <Stack direction="row" sx={{ justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
-        <Typography variant="body2">{label}</Typography>
-        <Typography variant="body2">
-          {money(m.actual)} / {money(m.limit)} ({m.percent}%) <Chip size="small" label={STATUS_LABEL[m.status]} sx={{ ml: 1, color: STATUS_COLOR[m.status] }} />
-        </Typography>
-      </Stack>
-      <ProgressBar percent={m.percent} color={STATUS_COLOR[m.status]} label={`${label} ${m.percent}%`} />
-      <Typography variant="caption" color="text.secondary">Sisa {money(m.remaining)}</Typography>
-    </Box>
   );
 }
 

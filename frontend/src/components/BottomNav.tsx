@@ -5,7 +5,7 @@ import { HomeIcon, ListIcon, MoreIcon, PieIcon, PlusIcon } from './icons';
 
 const itemSx = {
   display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 0.25,
-  minHeight: 56, color: 'text.secondary', '&.active, &[aria-current="page"]': { color: 'primary.main' },
+  minHeight: 60, color: 'text.secondary', '& .MuiTypography-root': { fontWeight: 600, fontSize: 11 }, '&.active, &[aria-current="page"]': { color: 'primary.main' },
 } as const;
 
 function Tab({ to, label, icon }: { to: string; label: string; icon: ReactNode }) {
@@ -22,7 +22,7 @@ interface Props { onAdd: () => void; onMore: () => void; moreActive: boolean }
 export function BottomNav({ onAdd, onMore, moreActive }: Props) {
   return (
     <Box component="nav" aria-label="Navigasi utama" sx={{
-      position: 'fixed', bottom: 0, left: 0, right: 0, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider',
+      position: 'fixed', bottom: 0, left: 0, right: 0, bgcolor: 'background.paper', borderTop: 1, borderColor: 'divider', boxShadow: '0 -4px 20px rgba(23,43,37,.06)', borderTopLeftRadius: 24, borderTopRightRadius: 24,
       pb: 'env(safe-area-inset-bottom)', zIndex: (t) => t.zIndex.appBar,
     }}>
       <Box sx={{ maxWidth: 480, mx: 'auto', display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', alignItems: 'center' }}>

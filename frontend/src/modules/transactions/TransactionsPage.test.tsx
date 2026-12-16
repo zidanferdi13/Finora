@@ -102,6 +102,7 @@ describe('CategoriesPage', () => {
     expect(screen.getByText('Bawaan')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Hapus Makan' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Hapus Kopi' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Hapus kategori?' })).getByRole('button', { name: 'Hapus' }));
     await waitFor(() => expect(urls()).toContain('DELETE /api/v1/categories/c9'));
   });
 });

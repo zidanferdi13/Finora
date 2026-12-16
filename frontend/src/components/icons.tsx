@@ -1,6 +1,6 @@
-import { SvgIcon } from '@mui/material';
+import { SvgIcon, type SvgIconProps } from '@mui/material';
 
-const make = (d: string) => () => <SvgIcon aria-hidden focusable="false"><path d={d} /></SvgIcon>;
+const make = (d: string) => (props: SvgIconProps) => <SvgIcon aria-hidden focusable="false" {...props}><path d={d} /></SvgIcon>;
 
 export const HomeIcon = make('M12 3 2 12h3v8h5v-6h4v6h5v-8h3z');
 export const ListIcon = make('M4 6h16v2H4zm0 5h16v2H4zm0 5h16v2H4z');
@@ -15,3 +15,6 @@ export const WalletIcon = make('M3 6a2 2 0 0 1 2-2h14v3H5v2h16v9a2 2 0 0 1-2 2H5
 export const TagIcon = make('M3 3h8l10 10-8 8L3 11zm4 3a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z');
 export const LogoutIcon = make('M10 4H4v16h6v-2H6V6h4zm4 4-1.4 1.4 1.6 1.6H8v2h6.2l-1.6 1.6L14 16l4-4z');
 export const FilterIcon = make('M3 5h18v2l-7 7v6l-4-2v-4L3 7z');
+export const ArrowDownIcon = make('M12 4v12.2l5.6-5.6L19 12l-7 7-7-7 1.4-1.4 5.6 5.6V4z');
+export const ArrowUpIcon = make('M12 20V7.8L6.4 13.4 5 12l7-7 7 7-1.4 1.4L13 7.8V20z');
+export const SettingsIcon = make('M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.4-2.5 1a7.4 7.4 0 0 0-1.7-1L14.9 3h-4l-.4 3a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.4 2.5-1c.5.4 1.1.7 1.7 1l.4 3h4l.4-3c.6-.3 1.2-.6 1.7-1l2.5 1 2-3.4zM12.9 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z');

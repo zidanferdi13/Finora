@@ -1,8 +1,10 @@
-import { Alert, Box, Button, Chip, CircularProgress, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
 import { EmptyState } from '../../components/EmptyState';
+import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 import { PageHeader } from '../../components/PageHeader';
+import { useConfirmAction } from '../../components/useConfirmAction';
 import { ProgressBar } from '../../components/ProgressBar';
 import { ApiError } from '../../services/api';
 import { formatMoney } from '../accounts/money';
@@ -24,11 +26,13 @@ export function DebtsPage() {
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  const { confirm, sheet } = useConfirmAction();
+
   return (
     <Stack spacing={2}>
       <PageHeader title="Utang" action={<Button variant="contained" onClick={() => setCreating(true)}>Tambah utang</Button>} />
       {error && <Alert severity="error">{error}</Alert>}
-      {!debts && !error && <Box sx={{ textAlign: 'center', p: 4 }}><CircularProgress aria-label="Memuat" /></Box>}
+      {!debts && !error && <LoadingSkeleton />}
       {debts?.length === 0 && <EmptyState message="Belum ada utang tercatat." />}
       {debts?.map((d) => (
         <Paper key={d.id} sx={{ p: 2 }}>
@@ -40,7 +44,7 @@ export function DebtsPage() {
             <Stack direction="row" spacing={1}>
               <Button size="small" disabled={d.status !== 'ACTIVE'} aria-label={`Catat pembayaran ${d.name}`} onClick={() => setPaying(d)}>Bayar</Button>
               <Button size="small" color="error" aria-label={`Hapus utang ${d.name}`}
-                onClick={async () => { try { await deleteDebt(d.id); await load(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Gagal menghapus'); } }}>Hapus</Button>
+                onClick={() => confirm('Hapus utang?', `Utang “${d.name}” akan dihapus dari daftar.`, async () => { try { await deleteDebt(d.id); await load(); } catch (e) { setError(e instanceof ApiError ? e.message : 'Gagal menghapus'); } })}>Hapus</Button>
             </Stack>
           </Stack>
           <Typography variant="body2" sx={{ mt: 1 }}>
@@ -51,6 +55,7 @@ export function DebtsPage() {
       ))}
       {creating && <DebtDialog onClose={() => setCreating(false)} onSaved={async () => { setCreating(false); await load(); }} />}
       {paying && <PaymentDialog debt={paying} onClose={() => setPaying(null)} onSaved={async () => { setPaying(null); await load(); }} />}
+      {sheet}
     </Stack>
   );
 }
