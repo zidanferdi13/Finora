@@ -141,6 +141,42 @@ describe('TransactionsPage bookkeeping categories', () => {
   });
 });
 
+describe('TransactionsPage quick-add', () => {
+  afterEach(() => localStorage.clear());
+
+  it('focuses the amount and prefills the last used account and category, so amount + save is enough', async () => {
+    localStorage.setItem('finora.lastTx', JSON.stringify({ accountId: 'a1', categories: { EXPENSE: 'c1' } }));
+    window.history.pushState({}, '', '/transactions?new=1');
+    render(<App />);
+    const dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
+    const amount = within(dialog).getByLabelText(/jumlah/i);
+    expect(amount).toHaveFocus();
+    await waitFor(() => expect(within(dialog).getByLabelText(/kategori/i)).toHaveTextContent('Makan'));
+    await userEvent.type(amount, '15000');
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    await waitFor(() => expect(urls()).toContain('POST /api/v1/transactions'));
+    const sent = JSON.parse(fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')![1].body);
+    expect(sent).toMatchObject({ accountId: 'a1', categoryId: 'c1', amount: '15000' });
+  });
+
+  it('remembers the category after saving; a stale remembered id is ignored', async () => {
+    window.history.pushState({}, '', '/transactions?new=1');
+    render(<App />);
+    let dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
+    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
+    await userEvent.click(screen.getByRole('option', { name: 'Makan' }));
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '5000');
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('finora.lastTx')!)).toMatchObject({ accountId: 'a1', categories: { EXPENSE: 'c1' } }));
+
+    localStorage.setItem('finora.lastTx', JSON.stringify({ accountId: 'gone', categories: { EXPENSE: 'gone' } }));
+    await userEvent.click(await screen.findByRole('button', { name: /tambah transaksi/i }));
+    dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
+    expect(within(dialog).getByRole('button', { name: /simpan/i })).toBeDisabled();
+    expect(within(dialog).getByLabelText(/akun/i)).toHaveTextContent('Bank Utama');
+  });
+});
+
 describe('TransactionsPage mobile', () => {
   it('opens the new-transaction form when the URL has ?new=1', async () => {
     window.history.pushState({}, '', '/transactions?new=1');
