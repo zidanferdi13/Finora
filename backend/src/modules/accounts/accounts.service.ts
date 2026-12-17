@@ -14,6 +14,10 @@ export interface AccountDto {
   openingBalance: string;
   /** Opening balance + income - expense - outgoing + incoming transfers (active only), as a decimal string. */
   currentBalance: string;
+  /** Live contributions to ACTIVE savings goals that name this account. Earmarked, not spent: balances are unchanged. */
+  allocatedToSavings: string;
+  /** currentBalance minus allocatedToSavings. */
+  availableBalance: string;
   color: string | null;
   icon: string | null;
   isActive: boolean;
@@ -27,11 +31,18 @@ const select = {
 } as const;
 
 type Row = Prisma.AccountGetPayload<{ select: typeof select }>;
-const toDto = (r: Row, net: Prisma.Decimal = new Prisma.Decimal(0)): AccountDto => ({
-  ...r,
-  openingBalance: r.openingBalance.toFixed(2),
-  currentBalance: r.openingBalance.plus(net).toFixed(2),
-});
+const toDto = (
+  r: Row, net: Prisma.Decimal = new Prisma.Decimal(0), allocated: Prisma.Decimal = new Prisma.Decimal(0),
+): AccountDto => {
+  const current = r.openingBalance.plus(net);
+  return {
+    ...r,
+    openingBalance: r.openingBalance.toFixed(2),
+    currentBalance: current.toFixed(2),
+    allocatedToSavings: allocated.toFixed(2),
+    availableBalance: current.minus(allocated).toFixed(2),
+  };
+};
 
 const NAME_TAKEN = 'You already have an account with this name';
 const isUniqueViolation = (e: unknown): boolean =>
@@ -58,14 +69,27 @@ export class AccountsService {
       }),
       this.prisma.account.count({ where }),
     ]);
-    const net = await this.netByAccount(userId, rows.map((r) => r.id));
-    return { items: rows.map((r) => toDto(r, net.get(r.id))), total };
+    const ids = rows.map((r) => r.id);
+    const [net, allocated] = await Promise.all([this.netByAccount(userId, ids), this.allocatedByAccount(userId, ids)]);
+    return { items: rows.map((r) => toDto(r, net.get(r.id), allocated.get(r.id))), total };
   }
 
   async get(userId: string, id: string): Promise<AccountDto> {
     const row = await this.prisma.account.findFirst({ where: { id, userId, deletedAt: null }, select });
     if (!row) throw notFound('Account not found');
-    return toDto(row, (await this.netByAccount(userId, [id])).get(id));
+    const [net, allocated] = await Promise.all([this.netByAccount(userId, [id]), this.allocatedByAccount(userId, [id])]);
+    return toDto(row, net.get(id), allocated.get(id));
+  }
+
+  /** Savings contributions are allocations (see SavingsService); sum the live ones on ACTIVE goals per account. */
+  private async allocatedByAccount(userId: string, ids: string[]): Promise<Map<string, Prisma.Decimal>> {
+    if (ids.length === 0) return new Map();
+    const groups = await this.prisma.savingsContribution.groupBy({
+      by: ['accountId'],
+      where: { userId, accountId: { in: ids }, deletedAt: null, goal: { status: 'ACTIVE', deletedAt: null } },
+      _sum: { amount: true },
+    });
+    return new Map(groups.flatMap((g) => (g.accountId ? [[g.accountId, g._sum.amount ?? new Prisma.Decimal(0)] as const] : [])));
   }
 
   /** Income minus expense plus net transfers per account, aggregated in the database and summed with exact decimals. */

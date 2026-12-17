@@ -11,6 +11,7 @@ import { AccountDialog } from './AccountDialog';
 import {
   TYPE_LABEL, createAccount, deleteAccount, listAccounts, updateAccount, type Account, type AccountInput,
 } from './accounts.api';
+import { formatMoney } from './money';
 
 export function AccountsPage() {
   const [page, setPage] = useState(1);
@@ -75,6 +76,7 @@ export function AccountsPage() {
           inactive={!a.isActive}
           subtitle={[TYPE_LABEL[a.type], a.institution, a.isActive ? 'Aktif' : 'Nonaktif'].filter(Boolean).join(' · ')}
           balance={<AmountText value={a.currentBalance} currency={a.currency} />}
+          note={/[1-9]/.test(a.allocatedToSavings) ? `Dialokasikan ${formatMoney(a.allocatedToSavings, a.currency)} · Bebas ${formatMoney(a.availableBalance, a.currency)}` : undefined}
           actions={
             <>
               <IconButton size="small" aria-label={`Ubah ${a.name}`} onClick={() => setEditing(a)}>✎</IconButton>

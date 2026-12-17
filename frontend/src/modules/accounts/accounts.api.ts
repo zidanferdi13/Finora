@@ -11,6 +11,8 @@ export interface Account {
   currency: string;
   openingBalance: string; // decimal string; never converted to a float
   currentBalance: string; // opening + income - expense, computed by the server
+  allocatedToSavings: string; // earmarked for ACTIVE savings goals; does not change currentBalance
+  availableBalance: string; // currentBalance - allocatedToSavings
   color: string | null;
   icon: string | null;
   isActive: boolean;

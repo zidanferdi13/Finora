@@ -135,3 +135,66 @@ describe('accounts CRUD', () => {
     expect(JSON.stringify(logs)).not.toContain('****1234');
   });
 });
+
+describe('allocatedToSavings / availableBalance', () => {
+  const w = (m: 'post' | 'patch' | 'delete') => (c: Client, path: string, body?: object) => {
+    const r = c.agent[m](`/api/v1${path}`).set('Origin', ORIGIN).set('X-CSRF-Token', c.csrf);
+    return body ? r.send(body) : r;
+  };
+  const send = { post: w('post'), patch: w('patch'), del: w('delete') };
+  const goal = async (c: Client, name: string) => (await send.post(c, '/savings/goals', { name, targetAmount: '9000000' })).body.data.id as string;
+  const contribute = async (c: Client, goalId: string, amount: string, accountId?: string) =>
+    (await send.post(c, `/savings/goals/${goalId}/contributions`, { amount, contributionDate: new Date().toISOString(), ...(accountId ? { accountId } : {}) })).body.data;
+
+  it('is zero without contributions, and available equals current', async () => {
+    const c = await signup(buildApp(prisma), 'a@example.com');
+    const id = (await create(c)).body.data.id;
+    for (const body of [(await create(c, { name: 'Fresh', type: 'CASH' })).body.data, (await c.agent.get(`${api}/${id}`)).body.data]) {
+      expect(body.allocatedToSavings).toBe('0.00');
+      expect(body.availableBalance).toBe(body.currentBalance);
+    }
+  });
+
+  it('sums live contributions on ACTIVE goals only, per account, without touching the balance', async () => {
+    const app = buildApp(prisma);
+    const a = await signup(app, 'a@example.com');
+    const b = await signup(app, 'b@example.com');
+    const acc = (await create(a)).body.data.id; // opening 5,000,000
+    const other = (await create(a, { name: 'Other', type: 'CASH', openingBalance: '100' })).body.data.id;
+    const bAcc = (await create(b)).body.data.id;
+
+    const g1 = await goal(a, 'Laptop');
+    const g2 = await goal(a, 'Trip');
+    const gb = await goal(b, 'Theirs');
+    await contribute(a, g1, '1000000', acc);
+    const gone = await contribute(a, g1, '300000.25', acc);
+    await contribute(a, g2, '200000.50', acc);
+    await contribute(a, g1, '999', other);
+    await contribute(a, g1, '777'); // no account: allocated nowhere
+    await contribute(b, gb, '123', bAcc);
+
+    const get = async (id: string) => (await a.agent.get(`${api}/${id}`)).body.data;
+    let x = await get(acc);
+    expect(x).toMatchObject({ currentBalance: '5000000.00', allocatedToSavings: '1500000.75', availableBalance: '3499999.25' });
+
+    await send.del(a, `/savings/contributions/${gone.id}`); // soft delete lowers it
+    expect((await get(acc)).allocatedToSavings).toBe('1200000.50');
+
+    await send.patch(a, `/savings/goals/${g2}`, { status: 'COMPLETED' }); // non-ACTIVE goal drops out
+    x = await get(acc);
+    expect(x.allocatedToSavings).toBe('1000000.00');
+    await send.del(a, `/savings/goals/${g1}`); // soft-deleted goal drops out
+    expect((await get(acc)).allocatedToSavings).toBe('0.00');
+
+    const list = (await a.agent.get(api)).body.data as { id: string; allocatedToSavings: string }[];
+    expect(list.find((r) => r.id === other)?.allocatedToSavings).toBe('0.00'); // g1 deleted
+    expect((await b.agent.get(`${api}/${bAcc}`)).body.data.allocatedToSavings).toBe('123.00'); // tenant-scoped
+  });
+
+  it('can make available negative when more is earmarked than the balance', async () => {
+    const c = await signup(buildApp(prisma), 'a@example.com');
+    const id = (await create(c, { name: 'Small', type: 'CASH', openingBalance: '100' })).body.data.id;
+    await contribute(c, await goal(c, 'Big'), '250', id);
+    expect((await c.agent.get(`${api}/${id}`)).body.data).toMatchObject({ currentBalance: '100.00', availableBalance: '-150.00' });
+  });
+});
