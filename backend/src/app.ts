@@ -8,7 +8,7 @@ import type { Env } from './config/env.js';
 import { createAuthMiddleware } from './middleware/auth.js';
 import { createErrorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { originCheck } from './middleware/origin-check.js';
-import { createLoginLimiters, createRegisterLimiter } from './middleware/rate-limit.js';
+import { createLoginLimiters, createPasswordLimiter, createRegisterLimiter } from './middleware/rate-limit.js';
 import { requestContext } from './middleware/request-context.js';
 import { AccountsController } from './modules/accounts/accounts.controller.js';
 import { createAccountsRouter } from './modules/accounts/accounts.routes.js';
@@ -85,6 +85,7 @@ export function createAppContext(env: Env, prisma: PrismaClient): AppContext {
       requireCsrf,
       loginLimiters: createLoginLimiters(env),
       registerLimiter: createRegisterLimiter(env),
+      passwordLimiter: createPasswordLimiter(env),
     }),
   );
 

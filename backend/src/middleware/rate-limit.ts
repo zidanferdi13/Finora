@@ -44,3 +44,16 @@ export function createRegisterLimiter(env: Env): RequestHandler {
     handler: limited,
   });
 }
+
+/** Password-change guesses by a session holder: per user, failed attempts only. Must run after requireAuth. */
+export function createPasswordLimiter(env: Env): RequestHandler {
+  return rateLimit({
+    windowMs: env.LOGIN_RATE_LIMIT_WINDOW_MINUTES * 60_000,
+    limit: env.LOGIN_RATE_LIMIT_MAX,
+    standardHeaders: 'draft-7',
+    legacyHeaders: false,
+    skipSuccessfulRequests: true,
+    keyGenerator: (req) => `pw:${req.auth?.user.id ?? ipKeyGenerator(req.ip ?? 'unknown')}`,
+    handler: limited,
+  });
+}

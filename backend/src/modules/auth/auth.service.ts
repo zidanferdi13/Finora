@@ -1,9 +1,9 @@
 import type { Env } from '../../config/env.js';
-import { AppError, conflict, forbidden } from '../../common/errors.js';
+import { AppError, badRequest, conflict, forbidden } from '../../common/errors.js';
 import type { PrismaClient } from '../../common/prisma.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { writeAudit } from './audit.js';
-import type { LoginInput, RegisterInput } from './auth.validation.js';
+import type { ChangePasswordInput, LoginInput, RegisterInput, UpdateProfileInput } from './auth.validation.js';
 import { hashPassword, needsRehash, verifyAgainstDummy, verifyPassword } from './password.js';
 import type { AuthUser, SessionMeta, SessionService } from './session.service.js';
 
@@ -106,6 +106,41 @@ export class AuthService {
       entityType: 'Session',
       entityId: sessionId,
       ipAddress: meta.ipAddress,
+    });
+  }
+
+  async updateProfile(user: AuthUser, input: UpdateProfileInput, meta: SessionMeta): Promise<AuthUser> {
+    const updated = await this.prisma.user.update({
+      where: { id: user.id }, data: { name: input.name }, select: publicUserSelect,
+    });
+    await writeAudit(this.prisma, {
+      userId: user.id, action: 'auth.profile_updated', entityType: 'User', entityId: user.id, ipAddress: meta.ipAddress,
+    });
+    return updated;
+  }
+
+  /**
+   * Verifies the current password, then swaps the hash and revokes every OTHER session atomically.
+   * A wrong current password is 400, not 401: the caller is authenticated, and the web client treats 401 as "logged out".
+   */
+  async changePassword(user: AuthUser, sessionId: string, input: ChangePasswordInput, meta: SessionMeta): Promise<void> {
+    const row = await this.prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
+    if (!(await verifyPassword(row.passwordHash, input.currentPassword))) {
+      await writeAudit(this.prisma, {
+        userId: user.id, action: 'auth.password_change_failed', entityType: 'User', entityId: user.id, ipAddress: meta.ipAddress,
+      });
+      throw badRequest('Current password is incorrect');
+    }
+    if (input.newPassword === input.currentPassword) throw badRequest('New password must differ from the current one');
+    const passwordHash = await hashPassword(input.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      this.prisma.session.updateMany({
+        where: { userId: user.id, revokedAt: null, id: { not: sessionId } }, data: { revokedAt: new Date() },
+      }),
+    ]);
+    await writeAudit(this.prisma, {
+      userId: user.id, action: 'auth.password_changed', entityType: 'User', entityId: user.id, ipAddress: meta.ipAddress,
     });
   }
 }

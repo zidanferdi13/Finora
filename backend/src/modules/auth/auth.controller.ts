@@ -4,7 +4,7 @@ import { uuidParam } from '../../common/validation.js';
 import type { Env } from '../../config/env.js';
 import { authOf } from '../../middleware/auth.js';
 import type { AuthService } from './auth.service.js';
-import { loginBody, registerBody } from './auth.validation.js';
+import { changePasswordBody, loginBody, registerBody, updateProfileBody } from './auth.validation.js';
 import { clearSessionCookie, setSessionCookie } from './cookie.js';
 import type { SessionService } from './session.service.js';
 
@@ -38,6 +38,17 @@ export class AuthController {
   me = (req: Request, res: Response): void => {
     const ctx = authOf(req);
     ok(res, { user: ctx.user, csrfToken: ctx.csrfToken });
+  };
+
+  updateMe = async (req: Request, res: Response): Promise<void> => {
+    const ctx = authOf(req);
+    ok(res, { user: await this.auth.updateProfile(ctx.user, updateProfileBody.parse(req.body), metaOf(req)) });
+  };
+
+  changePassword = async (req: Request, res: Response): Promise<void> => {
+    const ctx = authOf(req);
+    await this.auth.changePassword(ctx.user, ctx.sessionId, changePasswordBody.parse(req.body), metaOf(req));
+    noContent(res);
   };
 
   listSessions = async (req: Request, res: Response): Promise<void> => {

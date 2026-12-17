@@ -13,5 +13,17 @@ export const loginBody = z.strictObject({
   password: z.string().min(1).max(128),
 });
 
+export const updateProfileBody = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+});
+
+// The current password is only compared, never policy-checked; the new one follows the register policy.
+export const changePasswordBody = z.strictObject({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: passwordSchema,
+});
+
 export type RegisterInput = z.infer<typeof registerBody>;
 export type LoginInput = z.infer<typeof loginBody>;
+export type UpdateProfileInput = z.infer<typeof updateProfileBody>;
+export type ChangePasswordInput = z.infer<typeof changePasswordBody>;
