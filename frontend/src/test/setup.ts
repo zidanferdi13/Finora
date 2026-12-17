@@ -1,6 +1,10 @@
-import '@testing-library/jest-dom/vitest';
+import * as matchers from '@testing-library/jest-dom/matchers';
 import { cleanup, configure } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, expect } from 'vitest';
+
+// Register matchers on the `expect` this file imports. The '@testing-library/jest-dom/vitest' side-effect import left
+// them unregistered in multi-file runs ("Invalid Chai property"); root cause not found, this form was reliable.
+expect.extend(matchers);
 
 // jsdom + MUI is slow on small ARM hosts; generous async timeouts avoid false failures.
 configure({ asyncUtilTimeout: 8000 });

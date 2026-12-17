@@ -113,6 +113,12 @@ Filters: `type=INCOME|EXPENSE`, `includeSystem=true`. System categories cannot b
 
 List filters: `startDate`, `endDate`, `accountId`, `categoryId`, `type`, `minAmount`, `maxAmount`, `page`, `limit`, `sort`.
 
+Negative balance warning: `POST`/`PATCH /transactions` and `POST`/`PATCH /transfers` still save, but when an affected account's balance goes from >= 0 to < 0 the success response carries
+```json
+"meta": { "warnings": [{ "code": "NEGATIVE_BALANCE", "accountId": "UUID", "balance": "-20.00" }] }
+```
+`meta` stays `null` when there is nothing to warn about. An account that is already negative is not warned again. Negative balances are allowed (e.g. credit cards); this is advisory only.
+
 Create:
 ```json
 {

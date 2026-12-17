@@ -58,10 +58,9 @@ describe('TransactionsPage', () => {
     const save = within(dialog).getByRole('button', { name: /simpan/i });
     expect(save).toBeDisabled();
 
-    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
-    expect(screen.getByRole('option', { name: 'Makan' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Gaji' })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('option', { name: 'Makan' }));
+    expect(within(dialog).getByRole('button', { name: 'Makan' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Gaji' })).not.toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Makan' }));
 
     await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '1.234');
     expect(save).toBeDisabled();
@@ -123,9 +122,8 @@ describe('TransactionsPage bookkeeping categories', () => {
     window.history.pushState({}, '', '/transactions?new=1');
     render(<App />);
     const dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
-    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
-    expect(screen.getByRole('option', { name: 'Makan' })).toBeInTheDocument();
-    expect(screen.queryByRole('option', { name: 'Koreksi Saldo (Keluar)' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Makan' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Koreksi Saldo (Keluar)' })).not.toBeInTheDocument();
   });
 
   it('still shows the category when editing a transaction that already uses it', async () => {
@@ -145,13 +143,13 @@ describe('TransactionsPage quick-add', () => {
   afterEach(() => localStorage.clear());
 
   it('focuses the amount and prefills the last used account and category, so amount + save is enough', async () => {
-    localStorage.setItem('finora.lastTx', JSON.stringify({ accountId: 'a1', categories: { EXPENSE: 'c1' } }));
+    localStorage.setItem('finora.lastTx', JSON.stringify({ accountId: 'a1', recent: { EXPENSE: ['c1'] } }));
     window.history.pushState({}, '', '/transactions?new=1');
     render(<App />);
     const dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
     const amount = within(dialog).getByLabelText(/jumlah/i);
     expect(amount).toHaveFocus();
-    await waitFor(() => expect(within(dialog).getByLabelText(/kategori/i)).toHaveTextContent('Makan'));
+    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Makan' })).toHaveAttribute('aria-pressed', 'true'));
     await userEvent.type(amount, '15000');
     await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
     await waitFor(() => expect(urls()).toContain('POST /api/v1/transactions'));
@@ -163,17 +161,95 @@ describe('TransactionsPage quick-add', () => {
     window.history.pushState({}, '', '/transactions?new=1');
     render(<App />);
     let dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
-    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
-    await userEvent.click(screen.getByRole('option', { name: 'Makan' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Makan' }));
     await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '5000');
     await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('finora.lastTx')!)).toMatchObject({ accountId: 'a1', categories: { EXPENSE: 'c1' } }));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('finora.lastTx')!)).toMatchObject({ accountId: 'a1', recent: { EXPENSE: ['c1'] } }));
 
-    localStorage.setItem('finora.lastTx', JSON.stringify({ accountId: 'gone', categories: { EXPENSE: 'gone' } }));
+    localStorage.setItem('finora.lastTx', JSON.stringify({ accountId: 'gone', recent: { EXPENSE: ['gone'] } }));
     await userEvent.click(await screen.findByRole('button', { name: /tambah transaksi/i }));
     dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
     expect(within(dialog).getByRole('button', { name: /simpan/i })).toBeDisabled();
     expect(within(dialog).getByLabelText(/akun/i)).toHaveTextContent('Bank Utama');
+  });
+});
+
+describe('TransactionsPage quick-add chips and folded fields', () => {
+  const many = [
+    ...cats,
+    ...Array.from({ length: 14 }, (_, i) => ({ id: `x${i}`, name: `Kat ${String(i).padStart(2, '0')}`, type: 'EXPENSE', icon: null, color: null, isSystem: false, isActive: true })),
+  ];
+  const useMany = () => {
+    const base = fetchMock.getMockImplementation() as (u: string, i?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.startsWith('/api/v1/categories') ? ok(many, meta(many.length)) : base(url, init));
+  };
+  const open = async () => {
+    window.history.pushState({}, '', '/transactions?new=1');
+    render(<App />);
+    return screen.findByRole('dialog', { name: 'Transaksi baru' });
+  };
+  afterEach(() => localStorage.clear());
+
+  it('amount + one chip + save posts the right transaction', async () => {
+    const dialog = await open();
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '25000');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Makan' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    await waitFor(() => expect(urls()).toContain('POST /api/v1/transactions'));
+    const sent = JSON.parse(fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')![1].body);
+    expect(sent).toMatchObject({ categoryId: 'c1', type: 'EXPENSE', amount: '25000' });
+    expect(sent.transactionDate).toMatch(/Z$/);
+  });
+
+  it('switching type swaps the chips and clears the pick', async () => {
+    const dialog = await open();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Makan' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pemasukan' }));
+    expect(within(dialog).queryByRole('button', { name: 'Makan' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Gaji' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('puts recently used categories first and caps the list with a "Lainnya" chip that reveals the rest', async () => {
+    useMany();
+    localStorage.setItem('finora.lastTx', JSON.stringify({ recent: { EXPENSE: ['x13', 'c1'] } }));
+    const dialog = await open();
+    const group = await within(dialog).findByRole('group', { name: 'Kategori' });
+    const names = () => within(group).getAllByRole('button').map((b) => b.textContent);
+    await waitFor(() => expect(names().slice(0, 3)).toEqual(['Kat 13', 'Makan', 'Kat 00']));
+    expect(names()).toHaveLength(13); // 12 categories + "Lainnya"
+    expect(names().at(-1)).toBe('Lainnya');
+    await userEvent.click(within(group).getByRole('button', { name: 'Lainnya' }));
+    expect(names()).toHaveLength(15);
+  });
+
+  it('opens as the last used type', async () => {
+    localStorage.setItem('finora.lastTx', JSON.stringify({ type: 'INCOME' }));
+    const dialog = await open();
+    expect(within(dialog).getByRole('button', { name: 'Pemasukan' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await within(dialog).findByRole('button', { name: 'Gaji' })).toBeInTheDocument();
+  });
+
+  it('folds date, description and notes under "Lainnya" but still sends what was typed there', async () => {
+    const dialog = await open();
+    expect(within(dialog).getByLabelText('Deskripsi')).not.toBeVisible();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lainnya' }));
+    await userEvent.type(within(dialog).getByLabelText('Deskripsi'), 'Kopi');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Lainnya' })); // fold again
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '1000');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Makan' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    await waitFor(() => expect(urls()).toContain('POST /api/v1/transactions'));
+    const sent = JSON.parse(fetchMock.mock.calls.find(([, i]) => i?.method === 'POST')![1].body);
+    expect(sent.description).toBe('Kopi');
+  });
+
+  it('shows every field when editing', async () => {
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Ubah transaksi Belanja' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ubah transaksi' });
+    expect(within(dialog).getByLabelText('Deskripsi')).toBeVisible();
+    expect(within(dialog).queryByRole('button', { name: 'Lainnya' })).not.toBeInTheDocument();
   });
 });
 
@@ -187,8 +263,7 @@ describe('TransactionsPage negative-balance warning', () => {
     window.history.pushState({}, '', '/transactions?new=1');
     render(<App />);
     const dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
-    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
-    await userEvent.click(screen.getByRole('option', { name: 'Makan' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Makan' }));
     await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '120');
     await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
 
@@ -203,8 +278,7 @@ describe('TransactionsPage negative-balance warning', () => {
     window.history.pushState({}, '', '/transactions?new=1');
     render(<App />);
     const dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
-    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
-    await userEvent.click(screen.getByRole('option', { name: 'Makan' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Makan' }));
     await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '1');
     await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Transaksi baru' })).not.toBeInTheDocument());

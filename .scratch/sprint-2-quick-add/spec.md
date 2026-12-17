@@ -27,10 +27,10 @@ Alur sekarang: FAB, ketik jumlah, Simpan. Dua test baru di `TransactionsPage.tes
 
 **Behavior**
 - Transaksi baru: tampilkan kategori sebagai chip yang bisa di-wrap, difilter per jenis. Chip terpilih = kategori yang diingat.
-- Urutan chip: kategori yang paling sering dipakai user dulu. **Ada pertanyaan terbuka** (lihat bawah) soal cara menghitungnya.
+- Urutan chip: kategori yang terakhir dipakai dulu (MRU, disimpan lokal di `finora.lastTx`).
 - Edit transaksi: tetap dropdown, tidak berubah.
 - Kategori `excludeFromReports` tetap disembunyikan (aturan yang sudah ada).
-- Kalau kategori lebih dari ~12, chip dipotong dan ada chip "Lainnya" yang membuka dropdown lama.
+- Kalau kategori lebih dari 12, chip dipotong dan ada chip "Lainnya" yang menampilkan semua chip (bukan dropdown; lebih sederhana).
 - Frontend saja, tidak ada perubahan API.
 
 **Acceptance**
@@ -98,9 +98,9 @@ Alur sekarang: FAB, ketik jumlah, Simpan. Dua test baru di `TransactionsPage.tes
 
 ## Pertanyaan terbuka
 
-1. **Urutan chip (S1):** hitung frekuensi dari riwayat (butuh endpoint atau query baru) atau cukup kategori yang baru dipakai (disimpan lokal)? **Usulan: lokal saja**, tanpa API baru. Konsekuensinya: urutan per-perangkat dan mulai kosong di perangkat baru.
-2. **Warn vs block (S3):** rekomendasi warn. Perlu konfirmasi user.
-3. **Akun mana yang diperingatkan (S3):** semua tipe, atau hanya `CASH`/`BANK`/`EWALLET` dan tidak `OTHER`? **Usulan: semua tipe**, karena tidak ada cara membedakan kartu kredit tanpa tipe baru. Kalau tipe `CREDIT` ditambah nanti, kecualikan di situ.
+1. **Urutan chip (S1):** *dipilih: lokal saja (MRU)*, tanpa API baru. Konsekuensinya: urutan per-perangkat dan mulai kosong di perangkat baru.
+2. **Warn vs block (S3):** *dipakai: warn* (belum dikonfirmasi user, user hanya bilang "kerjakan").
+3. **Akun mana yang diperingatkan (S3):** *dipakai: semua tipe*, karena tidak ada cara membedakan kartu kredit tanpa tipe baru. Kalau tipe `CREDIT` ditambah nanti, kecualikan di situ.
 
 ## Di luar scope (dengan alasan)
 
@@ -113,6 +113,19 @@ Alur sekarang: FAB, ketik jumlah, Simpan. Dua test baru di `TransactionsPage.tes
 | Shortcut PWA dari home screen | Bisa ditambah murah lewat `manifest` `shortcuts` ke `/transactions?new=1`. Belum diminta; usulan tambahan sprint ini kalau mau. |
 | Offline queue (`OFFLINE-01`) | Backlog "Future". Service worker sekarang hanya shell. |
 | Piutang, multi-currency | Sudah ditunda di spec Sprint 1 ke Sprint 3+. |
+
+## Status pengerjaan (2026-12-17)
+
+| Slice | Status |
+|---|---|
+| Quick-add dasar | selesai, `afaef5e` |
+| S1 chip kategori | selesai, frontend test hijau |
+| S2 lipat field + ingat jenis | selesai, frontend test hijau |
+| S3 saldo negatif | kode + test ditulis. Frontend test hijau. **Test backend `negative-balance.test.ts` belum pernah dijalankan** (tidak ada Postgres/`TEST_DATABASE_URL` di mesin ini). Jalankan `npm test -w backend` sebelum percaya. |
+| S4 suite vitest | diperbaiki di `src/test/setup.ts`, 90/90 hijau |
+| S5 dokumen | selesai |
+
+Penyimpangan dari spec: snackbar punya aksi "Ubah" hanya di halaman Transaksi, bukan Transfer.
 
 ## Rencana pecah tiket
 

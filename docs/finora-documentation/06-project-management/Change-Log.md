@@ -1,5 +1,11 @@
 # Finora — Change Log
 
+## Sprint 2 (lanjutan, input cepat) — 2026-12-17
+Catatan nomor: "Sprint 2" di `Sprint-Backlog.md` (Categories & Transactions) adalah rencana awal dan sudah selesai. Ini sprint lanjutan setelah audit BA; spec di `.scratch/sprint-2-quick-add/spec.md`.
+- Quick-add transaksi baru: jumlah fokus otomatis; akun, jenis, dan kategori terakhir diingat per perangkat (`localStorage` `finora.lastTx`); kategori jadi chip (terbaru dulu, maksimal 12 lalu "Lainnya"); tanggal/deskripsi/catatan dilipat di "Lainnya". Mode ubah tidak berubah.
+- Peringatan saldo negatif: `POST`/`PATCH /transactions` dan `POST`/`PATCH /transfers` menambah `meta.warnings` (`NEGATIVE_BALANCE`) saat saldo akun menyeberang dari >= 0 ke < 0. Data tetap tersimpan (warn, bukan block). `meta` tetap `null` bila tidak ada peringatan.
+- Setup test frontend memakai `expect.extend(matchers)` eksplisit; import `@testing-library/jest-dom/vitest` sebelumnya membuat matcher tidak terdaftar pada run multi-file (`Invalid Chai property`); penyebab pastinya belum ditemukan.
+
 ## PWA — 2026-12-16
 - Installable PWA: `manifest.webmanifest`, icons (180/192/512), hand-written `sw.js` (no new dependency). Registered in production only.
 - Service worker caches app shell and `/assets/*` only. `/api/*` is never cached (financial data). Offline shows shell; data requires network.

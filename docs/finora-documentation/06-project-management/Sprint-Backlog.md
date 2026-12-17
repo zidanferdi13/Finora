@@ -32,6 +32,8 @@ Acceptance: session revocation, secure password hash, user ownership enforced, C
 
 Acceptance: correct income/expense, balance accurate, no floating-point error, tenant isolation tests pass.
 
+> Sprint lanjutan setelah audit BA (input cepat, peringatan saldo negatif) ada di `.scratch/sprint-2-quick-add/spec.md`. Itu bukan "Sprint 2" di atas, yang sudah selesai.
+
 ## Sprint 3 — Transfers & Dashboard
 - Transfer CRUD.
 - Source/destination validation.
