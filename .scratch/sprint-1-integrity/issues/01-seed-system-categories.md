@@ -39,4 +39,4 @@ Tiket 04 dan 05 butuh kategori ini ada. Nama dipakai sebagai kunci lookup, jadi 
 
 Not done / not run:
 - Seed **not executed** (no Postgres here, and the auto-mode rule bars `db:seed` against non-localhost). Run `npm run db:seed -w backend` against each real DB after deploy.
-- No new test: system-category immutability is already covered category-agnostically by `categories.test.ts` ("system categories are readable but immutable (403)"), and `seed.ts` runs `main()` on import so it cannot be imported by a test. Revisit if seed gets split into an importable function.
+- No new test: system-category immutability is already covered category-agnostically by `categories.test.ts` ("system categories are readable but immutable (403)"), and `categories.test.ts` already imports `DEFAULT_CATEGORIES` and checks the list has no duplicate type+name pairs, which now covers the three new rows. (Correction, 2026-12-17: an earlier version of this note said `seed.ts` cannot be imported by a test. It can, but importing it runs `main()` against `DATABASE_URL`, so that test needs `DATABASE_URL` set, normally from `.env`.)
