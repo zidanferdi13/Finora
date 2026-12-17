@@ -17,9 +17,13 @@ export const updateDebtBody = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'At least one field must be provided');
 export const listDebtsQuery = z.object({ status: STATUS.optional(), ...pageQuery });
-export const createPaymentBody = z.strictObject({
-  amount: amountSchema, paymentDate: dateTime, transactionId: z.uuid().nullish(), notes: optionalText(500).nullish(),
-});
+// `createExpense` books the money leaving an account in the same step; it is the alternative to linking an existing `transactionId`.
+export const createPaymentBody = z
+  .strictObject({
+    amount: amountSchema, paymentDate: dateTime, transactionId: z.uuid().nullish(), notes: optionalText(500).nullish(),
+    createExpense: z.strictObject({ accountId: z.uuid(), categoryId: z.uuid().optional() }).optional(),
+  })
+  .refine((v) => !(v.transactionId && v.createExpense), 'Use either transactionId or createExpense, not both');
 export const updatePaymentBody = z
   .strictObject({ amount: amountSchema, paymentDate: dateTime, transactionId: z.uuid().nullable(), notes: optionalText(500).nullable() })
   .partial()

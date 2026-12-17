@@ -14,5 +14,7 @@ export async function listDebts(page: number): Promise<Page<Debt>> {
 }
 export const createDebt = (i: DebtInput) => api<Debt>('POST', '/debts', i);
 export const deleteDebt = (id: string) => api<void>('DELETE', `/debts/${id}`);
-export const addPayment = (id: string, amount: string, paymentDate: string, transactionId: string | null) =>
-  api('POST', `/debts/${id}/payments`, { amount, paymentDate, transactionId });
+/** Either link an expense that already exists, or have the server book the expense from `accountId` together with the payment. */
+export type PaymentLink = { transactionId: string | null } | { createExpense: { accountId: string } };
+export const addPayment = (id: string, amount: string, paymentDate: string, link: PaymentLink) =>
+  api('POST', `/debts/${id}/payments`, { amount, paymentDate, ...link });

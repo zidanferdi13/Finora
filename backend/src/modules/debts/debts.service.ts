@@ -1,6 +1,8 @@
-import { badRequest, conflict, notFound } from '../../common/errors.js';
+import { AppError, badRequest, conflict, notFound } from '../../common/errors.js';
 import type { PrismaClient } from '../../common/prisma.js';
+import { assertTransactionReferences } from '../../common/references.js';
 import { ymd } from '../../common/schemas.js';
+import { SYSTEM_CATEGORIES } from '../../common/system-categories.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { writeAudit } from '../auth/audit.js';
 import type { CreateDebtInput, CreatePaymentInput, UpdateDebtInput, UpdatePaymentInput } from './debts.validation.js';
@@ -120,10 +122,17 @@ export class DebtsService {
     if (paid.plus(amount).gt(debt.principalAmount)) throw badRequest('Payment exceeds the remaining debt');
     if (input.transactionId) await this.assertTransaction(userId, input.transactionId, amount);
     try {
-      const row = await this.prisma.debtPayment.create({
-        data: { userId, debtId, transactionId: input.transactionId ?? null, amount: input.amount, paymentDate: input.paymentDate, notes: input.notes ?? null },
-        select: paySelect,
-      });
+      let row: PayRow;
+      if (input.createExpense) {
+        const made = await this.createWithExpense(userId, debt, input, input.createExpense);
+        row = made.payment;
+        await writeAudit(this.prisma, { userId, action: 'transaction.create', entityType: 'Transaction', entityId: made.transactionId, ipAddress: meta.ipAddress, metadata: { type: 'EXPENSE', amount: row.amount.toFixed(2), source: 'debt.payment' } });
+      } else {
+        row = await this.prisma.debtPayment.create({
+          data: { userId, debtId, transactionId: input.transactionId ?? null, amount: input.amount, paymentDate: input.paymentDate, notes: input.notes ?? null },
+          select: paySelect,
+        });
+      }
       await this.syncStatus(userId, debtId);
       await writeAudit(this.prisma, { userId, action: 'debt.payment.create', entityType: 'DebtPayment', entityId: row.id, ipAddress: meta.ipAddress, metadata: { amount: row.amount.toFixed(2) } });
       return payDto(row);
@@ -131,6 +140,38 @@ export class DebtsService {
       if (isUnique(e)) throw conflict('This transaction is already linked to a debt payment');
       throw e;
     }
+  }
+
+  /**
+   * Books the EXPENSE and the payment that links to it in one database transaction: both exist or neither does,
+   * so a failure can never leave an orphan expense or a payment with no money movement.
+   */
+  private async createWithExpense(
+    userId: string, debt: DebtRow, input: CreatePaymentInput, expense: { accountId: string; categoryId?: string | undefined },
+  ): Promise<{ payment: PayRow; transactionId: string }> {
+    const categoryId = expense.categoryId ?? (await this.debtCategoryId());
+    await assertTransactionReferences(this.prisma, userId, expense.accountId, categoryId, 'EXPENSE');
+    return this.prisma.$transaction(async (tx) => {
+      const t = await tx.transaction.create({
+        data: {
+          userId, accountId: expense.accountId, categoryId, type: 'EXPENSE', amount: input.amount,
+          transactionDate: input.paymentDate, description: `Bayar utang: ${debt.name}`.slice(0, 255),
+        },
+        select: { id: true },
+      });
+      const payment = await tx.debtPayment.create({
+        data: { userId, debtId: debt.id, transactionId: t.id, amount: input.amount, paymentDate: input.paymentDate, notes: input.notes ?? null },
+        select: paySelect,
+      });
+      return { payment, transactionId: t.id };
+    });
+  }
+
+  private async debtCategoryId(): Promise<string> {
+    const { name, type } = SYSTEM_CATEGORIES.debtPayment;
+    const c = await this.prisma.category.findFirst({ where: { userId: null, isSystem: true, type, name }, select: { id: true } });
+    if (!c) throw new AppError('INTERNAL_ERROR', 'System category for debt payments is missing; run the database seed'); // the 500 logger keeps only the error name, so the message must reach the client
+    return c.id;
   }
 
   async updatePayment(userId: string, debtId: string, paymentId: string, input: UpdatePaymentInput, meta: Meta) {

@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Chip, MenuItem, Paper, Stack, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, FormControlLabel, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
 import { EmptyState } from '../../components/EmptyState';
@@ -7,6 +7,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { useConfirmAction } from '../../components/useConfirmAction';
 import { ProgressBar } from '../../components/ProgressBar';
 import { ApiError } from '../../services/api';
+import { listAccounts, type Account } from '../accounts/accounts.api';
 import { formatMoney } from '../accounts/money';
 import { listTransactions, localInputToIso, type Transaction } from '../transactions/transactions.api';
 import { TYPE_LABEL, addPayment, createDebt, deleteDebt, listDebts, type Debt, type DebtType } from './debts.api';
@@ -86,19 +87,39 @@ function PaymentDialog({ debt, onClose, onSaved }: { debt: Debt; onClose: () => 
   const [date, setDate] = useState(todayLocal());
   const [txId, setTxId] = useState('');
   const [expenses, setExpenses] = useState<Transaction[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [book, setBook] = useState(true); // default: the server records the expense, so the balance can't be forgotten
+  const [accountId, setAccountId] = useState('');
   useEffect(() => {
     listTransactions({ page: 1, type: 'EXPENSE' }, 50).then((p) => setExpenses(p.items)).catch(() => undefined);
+    listAccounts(1, 100).then((p) => {
+      const active = p.items.filter((a) => a.isActive);
+      setAccounts(active);
+      setAccountId((cur) => cur || active[0]?.id || '');
+    }).catch(() => undefined);
   }, []);
   return (
-    <FormDialog title={`Pembayaran — ${debt.name}`} valid={isPositiveAmount(amount) && date !== ''} onClose={onClose}
-      onSubmit={async () => { await addPayment(debt.id, amount.trim(), localInputToIso(`${date}T12:00`), txId || null); await onSaved(); }}>
+    <FormDialog title={`Pembayaran — ${debt.name}`} valid={isPositiveAmount(amount) && date !== '' && (!book || accountId !== '')} onClose={onClose}
+      onSubmit={async () => {
+        const link = book ? { createExpense: { accountId } } : { transactionId: txId || null };
+        await addPayment(debt.id, amount.trim(), localInputToIso(`${date}T12:00`), link);
+        await onSaved();
+      }}>
       <Alert severity="info">Sisa utang {formatMoney(debt.remainingAmount, 'IDR')}. Jika uang sudah tercatat sebagai pengeluaran, tautkan transaksinya agar tidak dihitung dua kali.</Alert>
       <TextField required label="Jumlah" value={amount} onChange={(e) => setAmount(e.target.value)} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
       <TextField required type="date" label="Tanggal" value={date} onChange={(e) => setDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-      <TextField select label="Tautkan transaksi pengeluaran (opsional)" value={txId} onChange={(e) => setTxId(e.target.value)}>
-        <MenuItem value="">Tidak ditautkan</MenuItem>
-        {expenses.map((t) => <MenuItem key={t.id} value={t.id}>{(t.description ?? 'Tanpa deskripsi')} — {formatMoney(t.amount, 'IDR')}</MenuItem>)}
-      </TextField>
+      <FormControlLabel control={<Switch checked={book} onChange={(e) => setBook(e.target.checked)} />} label="Catat sebagai pengeluaran dari akun" />
+      {book ? (
+        <TextField select required label="Akun sumber dana" value={accountId} onChange={(e) => setAccountId(e.target.value)}
+          error={accounts.length === 0} helperText={accounts.length === 0 ? 'Belum ada akun aktif' : undefined}>
+          {accounts.map((a) => <MenuItem key={a.id} value={a.id}>{a.name}</MenuItem>)}
+        </TextField>
+      ) : (
+        <TextField select label="Tautkan transaksi pengeluaran (opsional)" value={txId} onChange={(e) => setTxId(e.target.value)}>
+          <MenuItem value="">Tidak ditautkan</MenuItem>
+          {expenses.map((t) => <MenuItem key={t.id} value={t.id}>{(t.description ?? 'Tanpa deskripsi')} — {formatMoney(t.amount, 'IDR')}</MenuItem>)}
+        </TextField>
+      )}
     </FormDialog>
   );
 }

@@ -11,6 +11,7 @@ const budget = { id: 'b1', name: 'Desember', currency: 'IDR', periodStart: '2026
 const m = (limit: string, actual: string, remaining: string, percent: string, status: string) => ({ limit, actual, remaining, percent, status });
 const progress = { budgetId: 'b1', currency: 'IDR', total: m('1000.00', '1200.50', '-200.50', '120.1', 'OVER'), items: [] };
 const debt = { id: 'd1', name: 'Motor', type: 'INSTALLMENT', principalAmount: '1000.00', startDate: '2026-01-01', dueDate: null, status: 'ACTIVE', paidAmount: '400.50', remainingAmount: '599.50' };
+const account = { id: 'a1', name: 'Bank Utama', type: 'BANK', institution: null, accountNumber: null, currency: 'IDR', openingBalance: '0.00', currentBalance: '0.00', allocatedToSavings: '0.00', availableBalance: '0.00', color: null, icon: null, isActive: true };
 const expense = { id: 't1', accountId: 'a1', categoryId: 'c1', type: 'EXPENSE', amount: '600.00', transactionDate: '2026-12-15T03:30:00.000Z', description: 'Cicilan Des', notes: null };
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -21,6 +22,7 @@ beforeEach(() => {
     if (url.startsWith('/api/v1/budgets/b1/progress')) return ok(progress);
     if (url.startsWith('/api/v1/budgets')) return ok([budget], meta(1));
     if (url.startsWith('/api/v1/categories')) return ok([], meta(0));
+    if (url.startsWith('/api/v1/accounts')) return ok([account], meta(1));
     if (url.startsWith('/api/v1/debts') && method === 'GET') return ok([debt], meta(1));
     if (url.startsWith('/api/v1/transactions')) return ok([expense], meta(1));
     if (method === 'POST') return ok({}, null, 201);
@@ -45,13 +47,45 @@ describe('planning pages', () => {
     await userEvent.click(await screen.findByRole('button', { name: /catat pembayaran motor/i }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '100.50');
+    await userEvent.click(within(dialog).getByLabelText('Catat sebagai pengeluaran dari akun')); // off: link an existing expense instead
     await userEvent.click(within(dialog).getByLabelText(/tautkan transaksi/i));
     await userEvent.click(await screen.findByRole('option', { name: /cicilan des/i }));
     await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
     const call = fetchMock.mock.calls.find(([u, i]) => u === '/api/v1/debts/d1/payments' && i?.method === 'POST');
     expect(call).toBeTruthy();
     expect(call?.[1].headers['X-CSRF-Token']).toBe('csrf-1');
-    expect(JSON.parse(call?.[1].body)).toMatchObject({ amount: '100.50', transactionId: 't1' });
+    const body = JSON.parse(call?.[1].body);
+    expect(body).toMatchObject({ amount: '100.50', transactionId: 't1' });
+    expect(body.createExpense).toBeUndefined();
+  });
+
+  it('debt payment books the expense from the chosen account by default', async () => {
+    window.history.pushState({}, '', '/debts');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /catat pembayaran motor/i }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByLabelText(/tautkan transaksi/i)).not.toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '100.50');
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    const call = fetchMock.mock.calls.find(([u, i]) => u === '/api/v1/debts/d1/payments' && i?.method === 'POST');
+    const body = JSON.parse(call?.[1].body);
+    expect(body).toMatchObject({ amount: '100.50', createExpense: { accountId: 'a1' } });
+    expect(body.transactionId).toBeUndefined();
+  });
+
+  it('debt payment cannot be saved with the expense toggle on and no active account', async () => {
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === '/api/v1/auth/me') return ok({ user, csrfToken: 'csrf-1' });
+      if (url.startsWith('/api/v1/debts') && (init?.method ?? 'GET') === 'GET') return ok([debt], meta(1));
+      return ok([], meta(0));
+    });
+    window.history.pushState({}, '', '/debts');
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /catat pembayaran motor/i }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '100.50');
+    expect(await within(dialog).findByText('Belum ada akun aktif')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /simpan/i })).toBeDisabled();
   });
 
   it('wraps a very long budget name instead of overflowing', async () => {

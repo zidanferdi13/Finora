@@ -145,6 +145,59 @@ describe('debts', () => {
     expect((await post(s.c, `/debts/${d.id}/payments`, { amount: '10', paymentDate: now(), transactionId: t.id })).status).toBe(201);
   });
 
+  it('createExpense books the expense and the payment together, once', async () => {
+    const s = await setup();
+    const sys = await prisma.category.create({ data: { name: 'Pembayaran Utang', type: 'EXPENSE', isSystem: true } });
+    const d = await mk(s);
+    const when = '2026-03-05T10:00:00.000Z';
+    const pay = (await post(s.c, `/debts/${d.id}/payments`, { amount: '400.50', paymentDate: when, createExpense: { accountId: s.account.id } })).body.data;
+    const t = await prisma.transaction.findFirstOrThrow();
+    expect(await prisma.transaction.count()).toBe(1);
+    expect(t).toMatchObject({ type: 'EXPENSE', categoryId: sys.id, accountId: s.account.id, description: 'Bayar utang: Motor' });
+    expect(t.amount.toFixed(2)).toBe('400.50');
+    expect(t.transactionDate.toISOString()).toBe(when);
+    expect(pay.transactionId).toBe(t.id);
+    expect((await s.c.agent.get(`/api/v1/accounts/${s.account.id}`)).body.data.currentBalance).toBe('999599.50');
+    expect((await s.c.agent.get(`/api/v1/debts/${d.id}`)).body.data).toMatchObject({ paidAmount: '400.50', remainingAmount: '599.50' });
+    expect((await s.c.agent.get('/api/v1/dashboard/summary?period=all')).body.data.totalExpense).toBe('400.50'); // once, not twice
+    // an explicit category is honoured; paying the rest settles the debt
+    await post(s.c, `/debts/${d.id}/payments`, { amount: '599.50', paymentDate: now(), createExpense: { accountId: s.account.id, categoryId: s.makan.id } });
+    expect((await prisma.transaction.findFirstOrThrow({ where: { categoryId: s.makan.id } })).amount.toFixed(2)).toBe('599.50');
+    expect((await s.c.agent.get(`/api/v1/debts/${d.id}`)).body.data.status).toBe('PAID');
+    expect(await prisma.auditLog.count({ where: { action: 'transaction.create', entityType: 'Transaction' } })).toBe(2);
+  });
+
+  it('createExpense leaves nothing behind when rejected', async () => {
+    const s = await setup();
+    const o = await setup('b@example.com');
+    await prisma.category.create({ data: { name: 'Pembayaran Utang', type: 'EXPENSE', isSystem: true } });
+    const d = await mk(s);
+    const t = (await expense(s, s.makan.id, '50')).body.data;
+    const base = { amount: '10', paymentDate: now() };
+    const attempts: [object, number][] = [
+      [{ ...base, transactionId: t.id, createExpense: { accountId: s.account.id } }, 422], // either/or, not both
+      [{ ...base, createExpense: { accountId: o.account.id } }, 400], // someone else's account
+      [{ ...base, createExpense: { accountId: s.account.id, categoryId: s.gaji.id } }, 400], // income category
+      [{ ...base, amount: '1000.01', createExpense: { accountId: s.account.id } }, 400], // more than the debt
+      [{ ...base, createExpense: { accountId: s.account.id, extra: 1 } }, 422],
+    ];
+    for (const [body, status] of attempts) expect((await post(s.c, `/debts/${d.id}/payments`, body)).status).toBe(status);
+    expect(await prisma.transaction.count({ where: { userId: s.c.userId } })).toBe(1); // only the one made up front
+    expect(await prisma.debtPayment.count()).toBe(0);
+    // the default still works afterwards
+    expect((await post(s.c, `/debts/${d.id}/payments`, { ...base, createExpense: { accountId: s.account.id } })).status).toBe(201);
+  });
+
+  it('createExpense reports a missing seed category as a 500 without writing anything', async () => {
+    const s = await setup();
+    const d = await mk(s);
+    const res = await post(s.c, `/debts/${d.id}/payments`, { amount: '10', paymentDate: now(), createExpense: { accountId: s.account.id } });
+    expect(res.status).toBe(500);
+    expect(res.body.error.message).toMatch(/seed/);
+    expect(await prisma.transaction.count()).toBe(0);
+    expect(await prisma.debtPayment.count()).toBe(0);
+  });
+
   it('rejects income/foreign/deleted transactions and bad updates; isolates tenants', async () => {
     const s = await setup();
     const o = await setup('b@example.com');
