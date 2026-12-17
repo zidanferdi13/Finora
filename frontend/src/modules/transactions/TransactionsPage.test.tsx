@@ -177,6 +177,41 @@ describe('TransactionsPage quick-add', () => {
   });
 });
 
+describe('TransactionsPage negative-balance warning', () => {
+  it('saves, then says which account went negative, and offers to edit the saved transaction', async () => {
+    const base = fetchMock.getMockImplementation() as (u: string, i?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? ok(tx, { warnings: [{ code: 'NEGATIVE_BALANCE', accountId: 'a1', balance: '-20.00' }] }, 201)
+        : base(url, init));
+    window.history.pushState({}, '', '/transactions?new=1');
+    render(<App />);
+    const dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
+    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
+    await userEvent.click(screen.getByRole('option', { name: 'Makan' }));
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '120');
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Saldo Bank Utama sekarang negatif');
+    expect(alert).toHaveTextContent('20');
+    await userEvent.click(within(alert).getByRole('button', { name: 'Ubah' }));
+    expect(await screen.findByRole('dialog', { name: 'Ubah transaksi' })).toBeInTheDocument();
+  });
+
+  it('shows no warning when the response has none', async () => {
+    window.history.pushState({}, '', '/transactions?new=1');
+    render(<App />);
+    const dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
+    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
+    await userEvent.click(screen.getByRole('option', { name: 'Makan' }));
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '1');
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Transaksi baru' })).not.toBeInTheDocument());
+    expect(screen.queryByText(/sekarang negatif/)).not.toBeInTheDocument();
+  });
+});
+
 describe('TransactionsPage mobile', () => {
   it('opens the new-transaction form when the URL has ?new=1', async () => {
     window.history.pushState({}, '', '/transactions?new=1');

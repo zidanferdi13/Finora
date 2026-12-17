@@ -1,3 +1,4 @@
+import { withNegativeWarnings, type BalanceWarning } from '../../common/balances.js';
 import { notFound } from '../../common/errors.js';
 import type { PrismaClient } from '../../common/prisma.js';
 import { assertTransactionReferences } from '../../common/references.js';
@@ -19,6 +20,7 @@ const toDto = (r: Row): TransactionDto => ({ ...r, amount: r.amount.toFixed(2) }
 const escapeLike = (v: string): string => v.replace(/[\\%_]/g, (c) => `\\${c}`);
 
 export interface RequestMeta { ipAddress?: string | undefined }
+export interface Saved { data: TransactionDto; warnings: BalanceWarning[] }
 
 /** All reads/writes are scoped by the session's userId; soft-deleted rows are invisible. */
 export class TransactionsService {
@@ -61,29 +63,30 @@ export class TransactionsService {
     return toDto(row);
   }
 
-  async create(userId: string, input: CreateTransactionInput, meta: RequestMeta): Promise<TransactionDto> {
+  async create(userId: string, input: CreateTransactionInput, meta: RequestMeta): Promise<Saved> {
     await assertTransactionReferences(this.prisma, userId, input.accountId, input.categoryId, input.type);
-    const row = await this.prisma.transaction.create({
-      data: {
-        userId,
-        accountId: input.accountId,
-        categoryId: input.categoryId,
-        type: input.type,
-        amount: input.amount,
-        transactionDate: input.transactionDate,
-        description: input.description ?? null,
-        notes: input.notes ?? null,
-      },
-      select,
-    });
+    const { result: row, warnings } = await withNegativeWarnings(this.prisma, userId, [input.accountId], (tx) =>
+      tx.transaction.create({
+        data: {
+          userId,
+          accountId: input.accountId,
+          categoryId: input.categoryId,
+          type: input.type,
+          amount: input.amount,
+          transactionDate: input.transactionDate,
+          description: input.description ?? null,
+          notes: input.notes ?? null,
+        },
+        select,
+      }));
     await writeAudit(this.prisma, {
       userId, action: 'transaction.create', entityType: 'Transaction', entityId: row.id,
       ipAddress: meta.ipAddress, metadata: { type: row.type, amount: row.amount.toFixed(2) },
     });
-    return toDto(row);
+    return { data: toDto(row), warnings };
   }
 
-  async update(userId: string, id: string, input: UpdateTransactionInput, meta: RequestMeta): Promise<TransactionDto> {
+  async update(userId: string, id: string, input: UpdateTransactionInput, meta: RequestMeta): Promise<Saved> {
     const current = await this.prisma.transaction.findFirst({
       where: { id, userId, deletedAt: null }, select: { accountId: true, categoryId: true, type: true },
     });
@@ -95,16 +98,14 @@ export class TransactionsService {
     await assertTransactionReferences(this.prisma, userId, accountId, categoryId, type, {
       checkAccount: input.accountId !== undefined && input.accountId !== current.accountId,
     });
-    const { count } = await this.prisma.transaction.updateMany({
-      where: { id, userId, deletedAt: null },
-      data: input,
-    });
+    const { result: count, warnings } = await withNegativeWarnings(this.prisma, userId, [current.accountId, accountId], async (tx) =>
+      (await tx.transaction.updateMany({ where: { id, userId, deletedAt: null }, data: input })).count);
     if (count === 0) throw notFound('Transaction not found');
     await writeAudit(this.prisma, {
       userId, action: 'transaction.update', entityType: 'Transaction', entityId: id,
       ipAddress: meta.ipAddress, metadata: { fields: Object.keys(input) },
     });
-    return this.get(userId, id);
+    return { data: await this.get(userId, id), warnings };
   }
 
   /** Soft delete keeps financial history; the row simply stops counting toward balances. */

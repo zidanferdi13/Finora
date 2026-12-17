@@ -1,6 +1,7 @@
 import { Alert, Box, Button, Pagination, Stack } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { AmountText } from '../../components/AmountText';
+import { BalanceWarningSnackbar, warningsOf, type BalanceWarning } from '../../components/BalanceWarningSnackbar';
 import { ConfirmSheet } from '../../components/ConfirmSheet';
 import { EmptyState } from '../../components/EmptyState';
 import { ListCard } from '../../components/ListCard';
@@ -22,6 +23,7 @@ export function TransfersPage() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Transfer | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Transfer | null>(null);
+  const [warnings, setWarnings] = useState<BalanceWarning[]>([]);
 
   useEffect(() => {
     listAccounts(1, 100).then((p) => setAccounts(p.items)).catch(() => undefined);
@@ -38,9 +40,9 @@ export function TransfersPage() {
   useEffect(() => { void load(); }, [load]);
 
   const save = async (input: TransferInput) => {
-    if (editing === 'new') await createTransfer(input);
-    else if (editing) await updateTransfer(editing.id, input);
+    const res = editing === 'new' ? await createTransfer(input) : editing ? await updateTransfer(editing.id, input) : null;
     setEditing(null);
+    setWarnings(res ? warningsOf(res.meta) : []);
     await load();
   };
 
@@ -90,6 +92,7 @@ export function TransfersPage() {
           onClose={() => setEditing(null)} onSubmit={save}
         />
       )}
+      <BalanceWarningSnackbar warnings={warnings} accounts={accounts} onClose={() => setWarnings([])} />
       <ConfirmSheet
         open={deleting !== null} title="Hapus transfer?" confirmLabel="Hapus"
         message="Saldo kedua akun akan dikembalikan seperti sebelum transfer."

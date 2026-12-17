@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { warningsMeta } from '../../common/balances.js';
 import { created, noContent, ok } from '../../common/response.js';
 import { uuidParam } from '../../common/validation.js';
 import { authOf } from '../../middleware/auth.js';
@@ -19,11 +20,13 @@ export class TransactionsController {
     ok(res, await this.transactions.get(authOf(req).user.id, uuidParam.parse(req.params).id));
   };
   create = async (req: Request, res: Response): Promise<void> => {
-    created(res, await this.transactions.create(authOf(req).user.id, createTransactionBody.parse(req.body), metaOf(req)));
+    const { data, warnings } = await this.transactions.create(authOf(req).user.id, createTransactionBody.parse(req.body), metaOf(req));
+    created(res, data, warningsMeta(warnings));
   };
   update = async (req: Request, res: Response): Promise<void> => {
     const { id } = uuidParam.parse(req.params);
-    ok(res, await this.transactions.update(authOf(req).user.id, id, updateTransactionBody.parse(req.body), metaOf(req)));
+    const { data, warnings } = await this.transactions.update(authOf(req).user.id, id, updateTransactionBody.parse(req.body), metaOf(req));
+    ok(res, data, warningsMeta(warnings));
   };
   remove = async (req: Request, res: Response): Promise<void> => {
     await this.transactions.remove(authOf(req).user.id, uuidParam.parse(req.params).id, metaOf(req));

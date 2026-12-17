@@ -1,4 +1,5 @@
 import { badRequest, conflict, notFound } from '../../common/errors.js';
+import { netByAccount } from '../../common/balances.js';
 import type { PrismaClient } from '../../common/prisma.js';
 import { systemCategoryId } from '../../common/references.js';
 import { SYSTEM_CATEGORIES } from '../../common/system-categories.js';
@@ -94,34 +95,10 @@ export class AccountsService {
     return new Map(groups.flatMap((g) => (g.accountId ? [[g.accountId, g._sum.amount ?? new Prisma.Decimal(0)] as const] : [])));
   }
 
-  /** Income minus expense plus net transfers per account, aggregated in the database and summed with exact decimals. */
-  private async netByAccount(
+  private netByAccount(
     userId: string, ids: string[], db: Pick<PrismaClient, 'transaction' | 'transfer'> = this.prisma,
   ): Promise<Map<string, Prisma.Decimal>> {
-    const net = new Map<string, Prisma.Decimal>();
-    if (ids.length === 0) return net;
-    const groups = await db.transaction.groupBy({
-      by: ['accountId', 'type'],
-      where: { userId, accountId: { in: ids }, deletedAt: null },
-      _sum: { amount: true },
-    });
-    for (const g of groups) {
-      const amount = g._sum.amount ?? new Prisma.Decimal(0);
-      const signed = g.type === 'INCOME' ? amount : amount.negated();
-      net.set(g.accountId, (net.get(g.accountId) ?? new Prisma.Decimal(0)).plus(signed));
-    }
-    const add = (id: string, v: Prisma.Decimal) => net.set(id, (net.get(id) ?? new Prisma.Decimal(0)).plus(v));
-    const [out, inc] = await Promise.all([
-      db.transfer.groupBy({
-        by: ['sourceAccountId'], where: { userId, sourceAccountId: { in: ids }, deletedAt: null }, _sum: { amount: true },
-      }),
-      db.transfer.groupBy({
-        by: ['destinationAccountId'], where: { userId, destinationAccountId: { in: ids }, deletedAt: null }, _sum: { amount: true },
-      }),
-    ]);
-    for (const g of out) add(g.sourceAccountId, (g._sum.amount ?? new Prisma.Decimal(0)).negated());
-    for (const g of inc) add(g.destinationAccountId, g._sum.amount ?? new Prisma.Decimal(0));
-    return net;
+    return netByAccount(db, userId, ids);
   }
 
   async create(userId: string, input: CreateAccountInput, meta: RequestMeta): Promise<AccountDto> {

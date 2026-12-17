@@ -12,6 +12,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { ApiError, type Page } from '../../services/api';
 import { listAccounts, type Account } from '../accounts/accounts.api';
 import { listCategories, type Category } from '../categories/categories.api';
+import { BalanceWarningSnackbar, warningsOf, type BalanceWarning } from '../../components/BalanceWarningSnackbar';
 import { TransactionDialog } from './TransactionDialog';
 import {
   createTransaction, deleteTransaction, endOfDayIso, listTransactions, startOfDayIso, updateTransaction,
@@ -32,6 +33,7 @@ export function TransactionsPage() {
   const [editing, setEditing] = useState<Transaction | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Transaction | null>(null);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [warning, setWarning] = useState<{ warnings: BalanceWarning[]; saved: Transaction } | null>(null);
   const [params, setParams] = useSearchParams();
 
   // The bottom-bar add button links here with ?new=1; open the form once accounts exist, then drop the param.
@@ -73,9 +75,9 @@ export function TransactionsPage() {
   };
 
   const save = async (input: TransactionInput) => {
-    if (editing === 'new') await createTransaction(input);
-    else if (editing) await updateTransaction(editing.id, input);
+    const res = editing === 'new' ? await createTransaction(input) : editing ? await updateTransaction(editing.id, input) : null;
     setEditing(null);
+    setWarning(res ? { warnings: warningsOf(res.meta), saved: res.data } : null);
     await load();
   };
 
@@ -158,6 +160,10 @@ export function TransactionsPage() {
           onClose={() => setEditing(null)} onSubmit={save}
         />
       )}
+      <BalanceWarningSnackbar
+        warnings={warning?.warnings ?? []} accounts={accounts} onClose={() => setWarning(null)}
+        onEdit={() => { if (warning) setEditing(warning.saved); setWarning(null); }}
+      />
       <ConfirmSheet
         open={deleting !== null} title="Hapus transaksi?" message="Transaksi ini tidak lagi dihitung pada saldo akun."
         confirmLabel="Hapus" onConfirm={() => void confirmDelete()} onCancel={() => setDeleting(null)}
