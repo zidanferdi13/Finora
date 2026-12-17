@@ -1,5 +1,6 @@
-import { Alert, Button, Stack, TextField } from '@mui/material';
+import { Alert, Button, MenuItem, Stack, TextField } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
 import { EmptyState } from '../../components/EmptyState';
 import { LoadingSkeleton } from '../../components/LoadingSkeleton';
@@ -7,6 +8,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { useConfirmAction } from '../../components/useConfirmAction';
 import { GoalProgressCard } from './GoalProgressCard';
 import { ApiError } from '../../services/api';
+import { listAccounts, type Account } from '../accounts/accounts.api';
 import { localInputToIso } from '../transactions/transactions.api';
 import { addContribution, createGoal, deleteGoal, listGoals, updateGoal, type Goal } from './savings.api';
 
@@ -62,11 +64,21 @@ function GoalDialog({ onClose, onSaved }: { onClose: () => void; onSaved: () => 
 function ContributionDialog({ goal, onClose, onSaved }: { goal: Goal; onClose: () => void; onSaved: () => Promise<void> }) {
   const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayLocal());
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [accountId, setAccountId] = useState('');
+  useEffect(() => {
+    listAccounts(1, 100).then((p) => setAccounts(p.items.filter((a) => a.isActive))).catch(() => undefined);
+  }, []);
   return (
     <FormDialog title={`Kontribusi — ${goal.name}`} valid={isPositiveAmount(amount) && date !== ''} onClose={onClose}
-      onSubmit={async () => { await addContribution(goal.id, amount.trim(), localInputToIso(`${date}T12:00`)); await onSaved(); }}>
+      onSubmit={async () => { await addContribution(goal.id, amount.trim(), localInputToIso(`${date}T12:00`), accountId || null); await onSaved(); }}>
       <TextField required label="Jumlah" value={amount} onChange={(e) => setAmount(e.target.value)} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
       <TextField required type="date" label="Tanggal" value={date} onChange={(e) => setDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
+      <TextField select label="Akun sumber dana (opsional)" value={accountId} onChange={(e) => setAccountId(e.target.value)}
+        helperText={<>Tidak mengurangi saldo akun. Akun ini hanya menandai sumber dana yang dialokasikan. Untuk memindahkan uang sungguhan, gunakan menu <RouterLink to="/transfers">Transfer</RouterLink>.</>}>
+        <MenuItem value="">Tidak ditandai</MenuItem>
+        {accounts.map((a) => <MenuItem key={a.id} value={a.id}>{a.name}</MenuItem>)}
+      </TextField>
     </FormDialog>
   );
 }

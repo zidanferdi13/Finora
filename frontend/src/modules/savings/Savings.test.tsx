@@ -13,6 +13,8 @@ beforeEach(() => {
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (url === '/api/v1/auth/me') return ok({ user, csrfToken: 'c' });
     if (url === '/api/v1/savings/goals/g1' && init?.method === 'DELETE') return new Response(null, { status: 204 });
+    if (url.startsWith('/api/v1/accounts')) return ok([{ id: 'a1', name: 'Bank Utama', isActive: true }, { id: 'a2', name: 'Lama', isActive: false }], { page: 1, limit: 100, total: 2, totalPages: 1 });
+    if (url.endsWith('/contributions') && init?.method === 'POST') return ok({}, null);
     if (url.startsWith('/api/v1/savings/goals')) return ok([goal], { page: 1, limit: 20, total: 1, totalPages: 1 });
     return ok([]);
   });
@@ -33,5 +35,42 @@ describe('SavingsPage delete confirmation', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Hapus target Liburan' }));
     await userEvent.click(within(await screen.findByRole('dialog', { name: 'Hapus target?' })).getByRole('button', { name: 'Hapus' }));
     await vi.waitFor(() => expect(deleted()).toBe(true));
+  });
+});
+
+describe('SavingsPage contribution dialog', () => {
+  const open = async () => {
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Tambah kontribusi Liburan' }));
+    return screen.findByRole('dialog');
+  };
+  const post = () => fetchMock.mock.calls.find(([u, i]) => u === '/api/v1/savings/goals/g1/contributions' && i?.method === 'POST');
+
+  it('says it does not change the balance, points to Transfer, and offers only active accounts', async () => {
+    const dialog = await open();
+    expect(within(dialog).getByText(/Tidak mengurangi saldo akun/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Transfer' })).toHaveAttribute('href', '/transfers');
+    await userEvent.click(within(dialog).getByLabelText(/akun sumber dana/i));
+    expect(screen.getByRole('option', { name: 'Bank Utama' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Lama' })).not.toBeInTheDocument();
+  });
+
+  it('sends no accountId when the account is left unmarked', async () => {
+    const dialog = await open();
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '100.50');
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    await vi.waitFor(() => expect(post()).toBeTruthy());
+    expect(JSON.parse(post()![1].body)).toMatchObject({ amount: '100.50' });
+    expect(JSON.parse(post()![1].body)).not.toHaveProperty('accountId');
+  });
+
+  it('sends the marked account', async () => {
+    const dialog = await open();
+    await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '100.50');
+    await userEvent.click(within(dialog).getByLabelText(/akun sumber dana/i));
+    await userEvent.click(await screen.findByRole('option', { name: 'Bank Utama' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
+    await vi.waitFor(() => expect(post()).toBeTruthy());
+    expect(JSON.parse(post()![1].body)).toMatchObject({ amount: '100.50', accountId: 'a1' });
   });
 });

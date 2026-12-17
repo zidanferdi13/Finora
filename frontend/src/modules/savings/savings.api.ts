@@ -13,7 +13,8 @@ export async function listGoals(page: number): Promise<Page<Goal>> {
 export const createGoal = (i: GoalInput) => api<Goal>('POST', '/savings/goals', i);
 export const updateGoal = (id: string, i: Partial<GoalInput> & { status?: Goal['status'] }) => api<Goal>('PATCH', `/savings/goals/${id}`, i);
 export const deleteGoal = (id: string) => api<void>('DELETE', `/savings/goals/${id}`);
-export const addContribution = (id: string, amount: string, contributionDate: string) =>
-  api('POST', `/savings/goals/${id}/contributions`, { amount, contributionDate });
+/** `accountId` only marks where the earmarked money sits; it never changes an account balance. */
+export const addContribution = (id: string, amount: string, contributionDate: string, accountId: string | null = null) =>
+  api('POST', `/savings/goals/${id}/contributions`, { amount, contributionDate, ...(accountId ? { accountId } : {}) });
 
 export const STATUS_LABEL = { ACTIVE: 'Aktif', COMPLETED: 'Tercapai', CANCELLED: 'Dibatalkan' } as const;

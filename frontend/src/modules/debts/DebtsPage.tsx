@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Chip, FormControlLabel, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material';
+import { Alert, Box, Button, Chip, FormControl, FormControlLabel, FormHelperText, MenuItem, Paper, Stack, Switch, TextField, Typography } from '@mui/material';
 import { useCallback, useEffect, useState } from 'react';
 import { FormDialog, isPositiveAmount, todayLocal } from '../../components/FormDialog';
 import { EmptyState } from '../../components/EmptyState';
@@ -105,17 +105,26 @@ function PaymentDialog({ debt, onClose, onSaved }: { debt: Debt; onClose: () => 
         await addPayment(debt.id, amount.trim(), localInputToIso(`${date}T12:00`), link);
         await onSaved();
       }}>
-      <Alert severity="info">Sisa utang {formatMoney(debt.remainingAmount, 'IDR')}. Jika uang sudah tercatat sebagai pengeluaran, tautkan transaksinya agar tidak dihitung dua kali.</Alert>
+      <Alert severity="info">Sisa utang {formatMoney(debt.remainingAmount, 'IDR')}.</Alert>
       <TextField required label="Jumlah" value={amount} onChange={(e) => setAmount(e.target.value)} slotProps={{ htmlInput: { inputMode: 'decimal' } }} />
       <TextField required type="date" label="Tanggal" value={date} onChange={(e) => setDate(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
-      <FormControlLabel control={<Switch checked={book} onChange={(e) => setBook(e.target.checked)} />} label="Catat sebagai pengeluaran dari akun" />
+      <FormControl>
+        <FormControlLabel
+          control={<Switch checked={book} onChange={(e) => setBook(e.target.checked)} slotProps={{ input: { 'aria-describedby': 'book-help' } }} />}
+          label="Catat sebagai pengeluaran dari akun"
+        />
+        <FormHelperText id="book-help">
+          {book ? 'Saldo akun akan berkurang sebesar jumlah bayar.' : 'Hanya mencatat progres utang. Saldo akun tidak berubah.'}
+        </FormHelperText>
+      </FormControl>
       {book ? (
         <TextField select required label="Akun sumber dana" value={accountId} onChange={(e) => setAccountId(e.target.value)}
           error={accounts.length === 0} helperText={accounts.length === 0 ? 'Belum ada akun aktif' : undefined}>
           {accounts.map((a) => <MenuItem key={a.id} value={a.id}>{a.name}</MenuItem>)}
         </TextField>
       ) : (
-        <TextField select label="Tautkan transaksi pengeluaran (opsional)" value={txId} onChange={(e) => setTxId(e.target.value)}>
+        <TextField select label="Tautkan transaksi pengeluaran (opsional)" value={txId} onChange={(e) => setTxId(e.target.value)}
+          helperText="Jika uangnya sudah tercatat sebagai pengeluaran, tautkan agar tidak dihitung dua kali.">
           <MenuItem value="">Tidak ditautkan</MenuItem>
           {expenses.map((t) => <MenuItem key={t.id} value={t.id}>{(t.description ?? 'Tanpa deskripsi')} — {formatMoney(t.amount, 'IDR')}</MenuItem>)}
         </TextField>

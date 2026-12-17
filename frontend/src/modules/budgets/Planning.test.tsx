@@ -47,7 +47,10 @@ describe('planning pages', () => {
     await userEvent.click(await screen.findByRole('button', { name: /catat pembayaran motor/i }));
     const dialog = await screen.findByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '100.50');
+    expect(within(dialog).getByText('Saldo akun akan berkurang sebesar jumlah bayar.')).toBeInTheDocument();
     await userEvent.click(within(dialog).getByLabelText('Catat sebagai pengeluaran dari akun')); // off: link an existing expense instead
+    expect(within(dialog).getByText('Hanya mencatat progres utang. Saldo akun tidak berubah.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/tautkan agar tidak dihitung dua kali/)).toBeInTheDocument();
     await userEvent.click(within(dialog).getByLabelText(/tautkan transaksi/i));
     await userEvent.click(await screen.findByRole('option', { name: /cicilan des/i }));
     await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
@@ -65,6 +68,7 @@ describe('planning pages', () => {
     await userEvent.click(await screen.findByRole('button', { name: /catat pembayaran motor/i }));
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByLabelText(/tautkan transaksi/i)).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Catat sebagai pengeluaran dari akun')).toHaveAccessibleDescription('Saldo akun akan berkurang sebesar jumlah bayar.');
     await userEvent.type(within(dialog).getByLabelText(/jumlah/i), '100.50');
     await userEvent.click(within(dialog).getByRole('button', { name: /simpan/i }));
     const call = fetchMock.mock.calls.find(([u, i]) => u === '/api/v1/debts/d1/payments' && i?.method === 'POST');
