@@ -1,5 +1,6 @@
-import { badRequest, notFound } from '../../common/errors.js';
+import { notFound } from '../../common/errors.js';
 import type { PrismaClient } from '../../common/prisma.js';
+import { assertTransactionReferences } from '../../common/references.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { writeAudit } from '../auth/audit.js';
 import {
@@ -61,7 +62,7 @@ export class TransactionsService {
   }
 
   async create(userId: string, input: CreateTransactionInput, meta: RequestMeta): Promise<TransactionDto> {
-    await this.assertReferences(userId, input.accountId, input.categoryId, input.type);
+    await assertTransactionReferences(this.prisma, userId, input.accountId, input.categoryId, input.type);
     const row = await this.prisma.transaction.create({
       data: {
         userId,
@@ -91,7 +92,7 @@ export class TransactionsService {
     const accountId = input.accountId ?? current.accountId;
     const categoryId = input.categoryId ?? current.categoryId;
     const type = input.type ?? current.type;
-    await this.assertReferences(userId, accountId, categoryId, type, {
+    await assertTransactionReferences(this.prisma, userId, accountId, categoryId, type, {
       checkAccount: input.accountId !== undefined && input.accountId !== current.accountId,
     });
     const { count } = await this.prisma.transaction.updateMany({
@@ -115,27 +116,5 @@ export class TransactionsService {
     await writeAudit(this.prisma, {
       userId, action: 'transaction.delete', entityType: 'Transaction', entityId: id, ipAddress: meta.ipAddress,
     });
-  }
-
-  /**
-   * Foreign accounts/categories are reported as 404-style validation failures without revealing existence.
-   * An existing transaction may keep an account that was later deactivated; only newly chosen ones are checked.
-   */
-  private async assertReferences(
-    userId: string, accountId: string, categoryId: string, type: 'INCOME' | 'EXPENSE',
-    opts: { checkAccount: boolean } = { checkAccount: true },
-  ): Promise<void> {
-    if (opts.checkAccount) {
-      const account = await this.prisma.account.findFirst({
-        where: { id: accountId, userId, deletedAt: null, isActive: true }, select: { id: true },
-      });
-      if (!account) throw badRequest('Account not found or inactive');
-    }
-    const category = await this.prisma.category.findFirst({
-      where: { id: categoryId, isActive: true, OR: [{ userId }, { userId: null, isSystem: true }] },
-      select: { type: true },
-    });
-    if (!category) throw badRequest('Category not found or inactive');
-    if (category.type !== type) throw badRequest('Category type does not match transaction type');
   }
 }
