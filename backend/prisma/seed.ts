@@ -1,5 +1,6 @@
 import { config as loadDotenv } from 'dotenv';
 import { createPrismaClient } from '../src/common/prisma.js';
+import { SYSTEM_CATEGORIES } from '../src/common/system-categories.js';
 import type { CategoryType } from '../src/generated/prisma/client.js';
 
 loadDotenv({ path: '../.env', quiet: true });
@@ -29,6 +30,7 @@ export const DEFAULT_CATEGORIES: SeedCategory[] = [
   { name: 'Belanja Pribadi', type: 'EXPENSE', icon: 'shopping_bag', color: '#C026D3' },
   { name: 'Donasi', type: 'EXPENSE', icon: 'volunteer_activism', color: '#E11D48' },
   { name: 'Pengeluaran Lain', type: 'EXPENSE', icon: 'remove_circle', color: '#64748B' },
+  ...Object.values(SYSTEM_CATEGORIES),
 ];
 
 async function main(): Promise<void> {
