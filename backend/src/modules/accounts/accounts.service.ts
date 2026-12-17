@@ -1,8 +1,10 @@
-import { conflict, notFound } from '../../common/errors.js';
+import { badRequest, conflict, notFound } from '../../common/errors.js';
 import type { PrismaClient } from '../../common/prisma.js';
+import { systemCategoryId } from '../../common/references.js';
+import { SYSTEM_CATEGORIES } from '../../common/system-categories.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { writeAudit } from '../auth/audit.js';
-import type { CreateAccountInput, ListAccountsQuery, UpdateAccountInput } from './accounts.validation.js';
+import type { CreateAccountInput, ListAccountsQuery, ReconcileInput, UpdateAccountInput } from './accounts.validation.js';
 
 export interface AccountDto {
   id: string;
@@ -93,10 +95,12 @@ export class AccountsService {
   }
 
   /** Income minus expense plus net transfers per account, aggregated in the database and summed with exact decimals. */
-  private async netByAccount(userId: string, ids: string[]): Promise<Map<string, Prisma.Decimal>> {
+  private async netByAccount(
+    userId: string, ids: string[], db: Pick<PrismaClient, 'transaction' | 'transfer'> = this.prisma,
+  ): Promise<Map<string, Prisma.Decimal>> {
     const net = new Map<string, Prisma.Decimal>();
     if (ids.length === 0) return net;
-    const groups = await this.prisma.transaction.groupBy({
+    const groups = await db.transaction.groupBy({
       by: ['accountId', 'type'],
       where: { userId, accountId: { in: ids }, deletedAt: null },
       _sum: { amount: true },
@@ -108,10 +112,10 @@ export class AccountsService {
     }
     const add = (id: string, v: Prisma.Decimal) => net.set(id, (net.get(id) ?? new Prisma.Decimal(0)).plus(v));
     const [out, inc] = await Promise.all([
-      this.prisma.transfer.groupBy({
+      db.transfer.groupBy({
         by: ['sourceAccountId'], where: { userId, sourceAccountId: { in: ids }, deletedAt: null }, _sum: { amount: true },
       }),
-      this.prisma.transfer.groupBy({
+      db.transfer.groupBy({
         by: ['destinationAccountId'], where: { userId, destinationAccountId: { in: ids }, deletedAt: null }, _sum: { amount: true },
       }),
     ]);
@@ -163,6 +167,41 @@ export class AccountsService {
       if (isUniqueViolation(err)) throw conflict(NAME_TAKEN);
       throw err;
     }
+  }
+
+  /**
+   * Brings the recorded balance in line with the real one by booking the difference as a correction
+   * (income or expense in a system category that analytics ignore). History is never rewritten.
+   * The account row is locked so two concurrent reconciles cannot both act on the same stale balance.
+   */
+  async reconcile(userId: string, id: string, input: ReconcileInput, meta: RequestMeta) {
+    const actual = new Prisma.Decimal(input.actualBalance);
+    const out = await this.prisma.$transaction(async (tx) => {
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Account" WHERE "id" = ${id}::uuid AND "userId" = ${userId}::uuid AND "deletedAt" IS NULL FOR UPDATE`;
+      if (locked.length === 0) throw notFound('Account not found');
+      const acc = await tx.account.findUniqueOrThrow({ where: { id }, select: { openingBalance: true, isActive: true } });
+      if (!acc.isActive) throw badRequest('Account is inactive');
+      const current = acc.openingBalance.plus((await this.netByAccount(userId, [id], tx)).get(id) ?? new Prisma.Decimal(0));
+      const diff = actual.minus(current);
+      if (diff.isZero()) return { adjustment: null, before: current, diff };
+      const spec = diff.gt(0) ? SYSTEM_CATEGORIES.reconcileIn : SYSTEM_CATEGORIES.reconcileOut;
+      const row = await tx.transaction.create({
+        data: {
+          userId, accountId: id, categoryId: await systemCategoryId(tx, spec), type: spec.type,
+          amount: diff.abs(), transactionDate: input.date ?? new Date(), description: 'Rekonsiliasi saldo',
+        },
+        select: { id: true, accountId: true, categoryId: true, type: true, amount: true, transactionDate: true, description: true, notes: true, createdAt: true, updatedAt: true },
+      });
+      return { adjustment: { ...row, amount: row.amount.toFixed(2) }, before: current, diff };
+    });
+    if (out.adjustment) {
+      await writeAudit(this.prisma, {
+        userId, action: 'account.reconcile', entityType: 'Account', entityId: id, ipAddress: meta.ipAddress,
+        metadata: { before: out.before.toFixed(2), after: actual.toFixed(2), diff: out.diff.toFixed(2) },
+      });
+    }
+    return { adjustment: out.adjustment, currentBalance: actual.toFixed(2) };
   }
 
   /** Soft delete: financial history must survive. The row is kept, deactivated and stamped. */

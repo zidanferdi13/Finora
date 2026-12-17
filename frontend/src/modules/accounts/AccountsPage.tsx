@@ -8,8 +8,9 @@ import { LoadingSkeleton } from '../../components/LoadingSkeleton';
 import { PageHeader } from '../../components/PageHeader';
 import { ApiError, type Page } from '../../services/api';
 import { AccountDialog } from './AccountDialog';
+import { ReconcileDialog } from './ReconcileDialog';
 import {
-  TYPE_LABEL, createAccount, deleteAccount, listAccounts, updateAccount, type Account, type AccountInput,
+  TYPE_LABEL, createAccount, deleteAccount, listAccounts, reconcileAccount, updateAccount, type Account, type AccountInput,
 } from './accounts.api';
 import { formatMoney } from './money';
 
@@ -19,6 +20,8 @@ export function AccountsPage() {
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<Account | 'new' | null>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
+  const [reconciling, setReconciling] = useState<Account | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -35,6 +38,13 @@ export function AccountsPage() {
     if (editing === 'new') await createAccount(input);
     else if (editing) await updateAccount(editing.id, input);
     setEditing(null);
+    await load();
+  };
+
+  const reconcile = async (actualBalance: string) => {
+    const r = await reconcileAccount(reconciling!.id, actualBalance);
+    setReconciling(null);
+    setNotice(r.adjustment ? 'Saldo disesuaikan' : 'Saldo sudah sesuai');
     await load();
   };
 
@@ -65,6 +75,7 @@ export function AccountsPage() {
     <Stack spacing={2}>
       <PageHeader title="Akun" description="Rekening bank, e-wallet, dan tunai" action={<Button variant="contained" onClick={() => setEditing('new')}>Tambah akun</Button>} />
       {error && <Alert severity="error">{error}</Alert>}
+      {notice && <Alert severity="success" onClose={() => setNotice(null)}>{notice}</Alert>}
       {!data && !error && <LoadingSkeleton />}
       {data && data.items.length === 0 && <EmptyState message="Belum ada akun. Tambahkan akun pertama Anda." />}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, 1fr)', lg: 'repeat(3, 1fr)' } }}>
@@ -80,6 +91,7 @@ export function AccountsPage() {
           actions={
             <>
               <IconButton size="small" aria-label={`Ubah ${a.name}`} onClick={() => setEditing(a)}>✎</IconButton>
+              {a.isActive && <Button size="small" aria-label={`Sesuaikan saldo ${a.name}`} onClick={() => setReconciling(a)}>Sesuaikan saldo</Button>}
               <Button size="small" onClick={() => void toggleActive(a)}>{a.isActive ? 'Nonaktifkan' : 'Aktifkan'}</Button>
               <Button size="small" color="error" onClick={() => setDeleting(a)} aria-label={`Hapus ${a.name}`}>Hapus</Button>
             </>
@@ -93,6 +105,7 @@ export function AccountsPage() {
       {editing && (
         <AccountDialog account={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSubmit={save} />
       )}
+      {reconciling && <ReconcileDialog account={reconciling} onClose={() => setReconciling(null)} onSubmit={reconcile} />}
       <ConfirmSheet
         open={deleting !== null} title="Hapus akun?" confirmLabel="Hapus"
         message={`Akun “${deleting?.name ?? ''}” akan disembunyikan. Riwayat keuangan tetap tersimpan.`}

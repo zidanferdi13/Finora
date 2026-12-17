@@ -38,4 +38,7 @@ export async function listAccounts(page: number, limit = 20): Promise<Page<Accou
 export const createAccount = (input: AccountInput) => api<Account>('POST', '/accounts', input);
 export const updateAccount = (id: string, input: Partial<AccountInput> & { isActive?: boolean }) =>
   api<Account>('PATCH', `/accounts/${id}`, input);
+export interface ReconcileResult { adjustment: { id: string; type: 'INCOME' | 'EXPENSE'; amount: string } | null; currentBalance: string }
+export const reconcileAccount = async (id: string, actualBalance: string): Promise<ReconcileResult> =>
+  (await api<ReconcileResult>('POST', `/accounts/${id}/reconcile`, { actualBalance })).data;
 export const deleteAccount = (id: string) => api<void>('DELETE', `/accounts/${id}`);

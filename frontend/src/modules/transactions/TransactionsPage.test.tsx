@@ -107,6 +107,40 @@ describe('CategoriesPage', () => {
   });
 });
 
+describe('TransactionsPage bookkeeping categories', () => {
+  const withCorrection = [
+    ...cats,
+    { id: 'c8', name: 'Koreksi Saldo (Keluar)', type: 'EXPENSE', icon: null, color: null, isSystem: true, isActive: true, excludeFromReports: true },
+  ];
+  const useCats = () => {
+    const base = fetchMock.getMockImplementation() as (u: string, i?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.startsWith('/api/v1/categories') ? ok(withCorrection, meta(3)) : base(url, init));
+  };
+
+  it('hides balance-correction categories from the new-transaction picker', async () => {
+    useCats();
+    window.history.pushState({}, '', '/transactions?new=1');
+    render(<App />);
+    const dialog = await screen.findByRole('dialog', { name: 'Transaksi baru' });
+    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
+    expect(screen.getByRole('option', { name: 'Makan' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Koreksi Saldo (Keluar)' })).not.toBeInTheDocument();
+  });
+
+  it('still shows the category when editing a transaction that already uses it', async () => {
+    useCats();
+    const base = fetchMock.getMockImplementation() as (u: string, i?: RequestInit) => Promise<Response>;
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.startsWith('/api/v1/transactions') && (init?.method ?? 'GET') === 'GET' ? ok([{ ...tx, categoryId: 'c8', description: 'Rekonsiliasi saldo' }], meta(1)) : base(url, init));
+    render(<App />);
+    await userEvent.click(await screen.findByRole('button', { name: /ubah/i }));
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByLabelText(/kategori/i));
+    expect(screen.getByRole('option', { name: 'Koreksi Saldo (Keluar)' })).toBeInTheDocument();
+  });
+});
+
 describe('TransactionsPage mobile', () => {
   it('opens the new-transaction form when the URL has ?new=1', async () => {
     window.history.pushState({}, '', '/transactions?new=1');

@@ -1,5 +1,6 @@
-import { badRequest } from './errors.js';
+import { AppError, badRequest } from './errors.js';
 import type { PrismaClient } from './prisma.js';
+import type { SYSTEM_CATEGORIES } from './system-categories.js';
 
 /**
  * Shared ownership + consistency rules for anything that books an income/expense.
@@ -22,4 +23,15 @@ export async function assertTransactionReferences(
   });
   if (!category) throw badRequest('Category not found or inactive');
   if (category.type !== type) throw badRequest('Category type does not match transaction type');
+}
+
+/** Id of a seeded system category. A missing one means the seed was not run: say so (the 500 logger keeps only the error name). */
+export async function systemCategoryId(
+  db: Pick<PrismaClient, 'category'>, spec: (typeof SYSTEM_CATEGORIES)[keyof typeof SYSTEM_CATEGORIES],
+): Promise<string> {
+  const c = await db.category.findFirst({
+    where: { userId: null, isSystem: true, type: spec.type, name: spec.name }, select: { id: true },
+  });
+  if (!c) throw new AppError('INTERNAL_ERROR', `System category "${spec.name}" is missing; run the database seed`);
+  return c.id;
 }

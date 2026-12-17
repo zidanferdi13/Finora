@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { dateTime } from '../../common/schemas.js';
 
 const ACCOUNT_TYPES = ['CASH', 'BANK', 'EWALLET', 'OTHER'] as const;
 
@@ -49,6 +50,9 @@ export const updateAccountBody = z
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'At least one field must be provided');
 
+// The real balance may be negative (credit cards), so this uses the signed moneySchema, not the positive amountSchema.
+export const reconcileBody = z.strictObject({ actualBalance: moneySchema, date: dateTime.optional() });
+
 const boolFromQuery = z.enum(['true', 'false']).transform((v) => v === 'true');
 
 export const listAccountsQuery = z.object({
@@ -60,4 +64,5 @@ export const listAccountsQuery = z.object({
 
 export type CreateAccountInput = z.infer<typeof createAccountBody>;
 export type UpdateAccountInput = z.infer<typeof updateAccountBody>;
+export type ReconcileInput = z.infer<typeof reconcileBody>;
 export type ListAccountsQuery = z.infer<typeof listAccountsQuery>;

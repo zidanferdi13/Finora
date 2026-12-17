@@ -1,6 +1,6 @@
-import { AppError, badRequest, conflict, notFound } from '../../common/errors.js';
+import { badRequest, conflict, notFound } from '../../common/errors.js';
 import type { PrismaClient } from '../../common/prisma.js';
-import { assertTransactionReferences } from '../../common/references.js';
+import { assertTransactionReferences, systemCategoryId } from '../../common/references.js';
 import { ymd } from '../../common/schemas.js';
 import { SYSTEM_CATEGORIES } from '../../common/system-categories.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -149,7 +149,7 @@ export class DebtsService {
   private async createWithExpense(
     userId: string, debt: DebtRow, input: CreatePaymentInput, expense: { accountId: string; categoryId?: string | undefined },
   ): Promise<{ payment: PayRow; transactionId: string }> {
-    const categoryId = expense.categoryId ?? (await this.debtCategoryId());
+    const categoryId = expense.categoryId ?? (await systemCategoryId(this.prisma, SYSTEM_CATEGORIES.debtPayment));
     await assertTransactionReferences(this.prisma, userId, expense.accountId, categoryId, 'EXPENSE');
     return this.prisma.$transaction(async (tx) => {
       const t = await tx.transaction.create({
@@ -165,13 +165,6 @@ export class DebtsService {
       });
       return { payment, transactionId: t.id };
     });
-  }
-
-  private async debtCategoryId(): Promise<string> {
-    const { name, type } = SYSTEM_CATEGORIES.debtPayment;
-    const c = await this.prisma.category.findFirst({ where: { userId: null, isSystem: true, type, name }, select: { id: true } });
-    if (!c) throw new AppError('INTERNAL_ERROR', 'System category for debt payments is missing; run the database seed'); // the 500 logger keeps only the error name, so the message must reach the client
-    return c.id;
   }
 
   async updatePayment(userId: string, debtId: string, paymentId: string, input: UpdatePaymentInput, meta: Meta) {

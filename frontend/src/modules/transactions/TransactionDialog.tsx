@@ -24,7 +24,11 @@ export function TransactionDialog({ transaction, accounts, categories, onClose, 
   const [description, setDescription] = useState(transaction?.description ?? '');
   const [notes, setNotes] = useState(transaction?.notes ?? '');
 
-  const typed = useMemo(() => categories.filter((c) => c.type === type), [categories, type]);
+  // Bookkeeping categories (balance corrections) are system-managed; keep one only if this transaction already uses it.
+  const typed = useMemo(
+    () => categories.filter((c) => c.type === type && (!c.excludeFromReports || c.id === transaction?.categoryId)),
+    [categories, type, transaction?.categoryId],
+  );
   const amountInvalid = amount !== '' && (!AMOUNT_RE.test(amount.trim()) || !/[1-9]/.test(amount));
   const valid = accountId && categoryId && amount !== '' && !amountInvalid && date !== '';
 

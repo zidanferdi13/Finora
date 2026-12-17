@@ -14,6 +14,7 @@ export function createAccountsRouter(d: AccountsRouteDeps): Router {
   r.post('/', d.requireCsrf, d.controller.create);
   r.get('/:id', d.controller.get);
   r.patch('/:id', d.requireCsrf, d.controller.update);
+  r.post('/:id/reconcile', d.requireCsrf, d.controller.reconcile);
   r.delete('/:id', d.requireCsrf, d.controller.remove);
   return r;
 }
