@@ -1,3 +1,4 @@
+import type {} from '@testing-library/jest-dom/vitest'; // types only; matchers are registered below
 import * as matchers from '@testing-library/jest-dom/matchers';
 import { cleanup, configure } from '@testing-library/react';
 import { afterEach, expect } from 'vitest';
