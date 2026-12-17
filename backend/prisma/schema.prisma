@@ -124,6 +124,8 @@ model Category {
   color     String?      @db.VarChar(7)
   isSystem  Boolean      @default(false)
   isActive  Boolean      @default(true)
+  // Bookkeeping categories (e.g. balance corrections): move the account balance but are not income/expense in analytics.
+  excludeFromReports Boolean @default(false)
   createdAt DateTime     @default(now()) @db.Timestamptz(3)
   updatedAt DateTime     @updatedAt @db.Timestamptz(3)
 

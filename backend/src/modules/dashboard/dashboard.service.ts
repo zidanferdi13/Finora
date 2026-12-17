@@ -8,6 +8,8 @@ const sum = (v: Prisma.Decimal | null | undefined): Prisma.Decimal => v ?? ZERO;
 /**
  * Read-only aggregates. Transfers are deliberately excluded from income/expense/cashflow/breakdown;
  * they only move money between accounts and so never change the total balance.
+ * Categories flagged `excludeFromReports` (balance corrections) are likewise left out of income/expense,
+ * but still count in `totalBalance`, which must match the real account.
  */
 export class DashboardService {
   constructor(private readonly prisma: PrismaClient) {}
@@ -19,7 +21,7 @@ export class DashboardService {
     const [groups, accounts, all, tin, tout] = await Promise.all([
       this.prisma.transaction.groupBy({
         by: ['type'], _sum: { amount: true },
-        where: { userId, deletedAt: null, account: { currency }, ...date },
+        where: { userId, deletedAt: null, account: { currency }, category: { excludeFromReports: false }, ...date },
       }),
       this.prisma.account.aggregate({
         _sum: { openingBalance: true }, where: { userId, ...live },
@@ -54,7 +56,7 @@ export class DashboardService {
       JOIN "Category" c ON c."id" = t."categoryId"
       JOIN "Account" a ON a."id" = t."accountId"
       WHERE t."userId" = ${userId}::uuid AND t."deletedAt" IS NULL AND t."type" = 'EXPENSE'
-        AND a."currency" = ${currency}
+        AND a."currency" = ${currency} AND c."excludeFromReports" = false
         AND (${from}::timestamptz IS NULL OR t."transactionDate" >= ${from}::timestamptz)
         AND (${to}::timestamptz IS NULL OR t."transactionDate" < ${to}::timestamptz)
       GROUP BY c."id", c."name"
@@ -79,7 +81,9 @@ export class DashboardService {
         COALESCE(SUM(t."amount") FILTER (WHERE t."type" = 'EXPENSE'), 0) AS "expense"
       FROM "Transaction" t
       JOIN "Account" a ON a."id" = t."accountId"
+      JOIN "Category" c ON c."id" = t."categoryId"
       WHERE t."userId" = ${userId}::uuid AND t."deletedAt" IS NULL AND a."currency" = ${currency}
+        AND c."excludeFromReports" = false
         AND t."transactionDate" >= (date_trunc('month', now() AT TIME ZONE ${TZ}) - make_interval(months => ${months - 1})) AT TIME ZONE ${TZ}
       GROUP BY 1`;
     const byMonth = new Map(rows.map((r) => [r.month, r]));

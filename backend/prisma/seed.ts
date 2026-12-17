@@ -10,6 +10,7 @@ interface SeedCategory {
   type: CategoryType;
   icon: string;
   color: string;
+  excludeFromReports?: boolean;
 }
 
 export const DEFAULT_CATEGORIES: SeedCategory[] = [
@@ -48,6 +49,9 @@ async function main(): Promise<void> {
       if (!existing) {
         await prisma.category.create({ data: { ...c, isSystem: true, userId: null } });
         created += 1;
+      } else if (c.excludeFromReports !== undefined) {
+        // Flag added after the row may have been seeded; keep it in step with the definition.
+        await prisma.category.update({ where: { id: existing.id }, data: { excludeFromReports: c.excludeFromReports } });
       }
     }
     console.log(`Seed complete: ${created} created, ${DEFAULT_CATEGORIES.length - created} already present.`);

@@ -21,10 +21,10 @@ export function csvCell(v: string): string {
 export class ReportsService {
   constructor(private readonly prisma: PrismaClient) {}
 
-  /** Income/expense only; transfers are reported separately and never inside income or expense. */
+  /** Income/expense only; transfers are reported separately and never inside income or expense. Excluded categories are omitted (the CSV below keeps every row). */
   async period(userId: string, q: ReportQuery) {
     const range = wibDayRange(q.startDate, q.endDate);
-    const tx = { userId, deletedAt: null, transactionDate: range, account: { currency: q.currency } };
+    const tx = { userId, deletedAt: null, transactionDate: range, account: { currency: q.currency }, category: { excludeFromReports: false } };
     const [byCat, byAcc, tin, tout] = await Promise.all([
       this.prisma.transaction.groupBy({ by: ['categoryId', 'type'], _sum: { amount: true }, where: tx }),
       this.prisma.transaction.groupBy({ by: ['accountId', 'type'], _sum: { amount: true }, where: tx }),

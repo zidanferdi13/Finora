@@ -10,6 +10,7 @@ export interface Category {
   color: string | null;
   isSystem: boolean;
   isActive: boolean;
+  excludeFromReports: boolean; // bookkeeping category (e.g. balance correction): moves balance, not income/expense
 }
 
 export const CATEGORY_TYPE_LABEL: Record<CategoryType, string> = { INCOME: 'Pemasukan', EXPENSE: 'Pengeluaran' };

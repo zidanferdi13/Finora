@@ -77,7 +77,7 @@ export class BudgetsService {
     const range = wibDayRange(b.periodStart, b.periodEnd);
     const groups = await this.prisma.transaction.groupBy({
       by: ['categoryId'], _sum: { amount: true },
-      where: { userId, deletedAt: null, type: 'EXPENSE', transactionDate: range, account: { currency: b.currency } },
+      where: { userId, deletedAt: null, type: 'EXPENSE', transactionDate: range, account: { currency: b.currency }, category: { excludeFromReports: false } },
     });
     const spent = new Map(groups.map((g) => [g.categoryId, g._sum.amount ?? ZERO]));
     const total = groups.reduce((a, g) => a.plus(g._sum.amount ?? ZERO), ZERO);

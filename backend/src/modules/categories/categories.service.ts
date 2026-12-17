@@ -5,7 +5,7 @@ import { writeAudit } from '../auth/audit.js';
 import type { CreateCategoryInput, ListCategoriesQuery, UpdateCategoryInput } from './categories.validation.js';
 
 const select = {
-  id: true, name: true, type: true, icon: true, color: true, isSystem: true, isActive: true,
+  id: true, name: true, type: true, icon: true, color: true, isSystem: true, isActive: true, excludeFromReports: true,
   createdAt: true, updatedAt: true,
 } as const;
 export type CategoryDto = Prisma.CategoryGetPayload<{ select: typeof select }>;

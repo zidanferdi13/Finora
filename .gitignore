@@ -7,6 +7,7 @@ coverage/
 !.env.example
 *.log
 *.sql
+!backend/prisma/migrations/**/*.sql
 *.dump
 *.pem
 *.key
