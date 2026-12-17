@@ -1,6 +1,6 @@
 /**
  * System categories that app features book against (balance reconciliation, debt payments).
- * Seeded by `prisma/seed.ts`; looked up by exact name + type, so the names are a stable contract. Never rename.
+ * Seeded by `prisma/seed.ts` (list in default-categories.ts); looked up by exact name + type, so the names are a stable contract. Never rename.
  * `excludeFromReports`: keep out of income/expense analytics (dashboard, reports, budgets) while still moving the balance.
  */
 export const SYSTEM_CATEGORIES = {

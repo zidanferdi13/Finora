@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
-import { DEFAULT_CATEGORIES } from '../prisma/seed.js';
+import { DEFAULT_CATEGORIES } from '../src/common/default-categories.js';
 import { ORIGIN, buildApp, resetDb, signup, testPrisma, type Client } from './helpers.js';
 
 const prisma = testPrisma();
